@@ -1,0 +1,906 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Appointment Auditor — free offline salon book-vs-register audit</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%23171114"/><rect x="14" y="10" width="36" height="44" rx="16" fill="%23f6edf0" stroke="%238c2f52" stroke-width="3"/><circle cx="14" cy="18" r="3.4" fill="%23ffb84d"/><circle cx="14" cy="32" r="3.4" fill="%23ffb84d"/><circle cx="14" cy="46" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="18" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="32" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="46" r="3.4" fill="%23ffb84d"/><path d="M24 38q8-10 16-14" stroke="%232f6d6a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'>
+<style>
+:root{
+  --paper:#f6edf0; --card:#fffdfe; --ink:#2a1e24; --muted:#7c6a72; --line:#e6d5dc;
+  --accent:#8c2f52; --accent2:#2f6d6a; --bulb:#f0b145; --bulbOff:#d9c6cd;
+  --red:#b02a37; --amber:#a06a12; --green:#1e7a4f; --blue:#2f5e8f;
+  --mirror:#fbf7f8; --mirrorEdge:#caa96a; --surround:#221820;
+  --r:18px; --rs:12px;
+  --sans:ui-rounded,"SF Pro Rounded","Hiragino Maru Gothic ProN",Quicksand,Comfortaa,"Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+:root[data-theme="dark"]{
+  --paper:#171114; --card:#211922; --ink:#f2e7ec; --muted:#b39aa6; --line:#3a2b33;
+  --accent:#e58bb0; --accent2:#6cc3bb; --bulb:#ffc96b; --bulbOff:#4a3a42;
+  --red:#ff7b87; --amber:#ffc96b; --green:#5fd39a; --blue:#86b7e8;
+  --mirror:#2a2029; --mirrorEdge:#8a6c3a; --surround:#0e0a0d;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.45;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--accent2)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 18px}
+
+/* brand bar */
+#bar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--paper) 88%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#bar .wrap{display:flex;align-items:center;gap:12px;padding:10px 18px;flex-wrap:wrap}
+#logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:.2px}
+#logo svg{flex:none}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:4px 11px;color:var(--muted);white-space:nowrap}
+#bar a.pill{text-decoration:none}
+#toggleTheme{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+
+/* hero */
+#hero{padding:40px 0 10px}
+.eyebrow{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:800}
+#hero h1{font-size:clamp(28px,4.6vw,44px);line-height:1.08;margin:10px 0 12px;font-weight:800}
+#hero p{max-width:640px;color:var(--muted);font-size:16.5px;margin:0 0 6px}
+
+/* drop zones + dials */
+#inputs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 10px}
+.drop{background:var(--card);border:1.6px dashed var(--line);border-radius:var(--r);padding:16px;cursor:pointer;transition:border-color .2s}
+.drop:hover,.drop.on{border-color:var(--accent)}
+.drop h3{margin:0 0 4px;font-size:15.5px}
+.drop .cols{font-family:var(--mono);font-size:11.5px;color:var(--muted);word-spacing:-1px}
+.drop .got{font-size:13px;color:var(--green);font-weight:700;min-height:18px;margin-top:6px}
+#sampleRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 18px}
+button.primary{background:var(--accent);border:none;color:#fff;font:inherit;font-weight:800;font-size:15.5px;
+  border-radius:999px;padding:11px 26px;cursor:pointer}
+button.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:14px;
+  border-radius:999px;padding:10px 20px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+#dials{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:6px 0 18px}
+.dial{background:var(--card);border:1px solid var(--line);border-radius:var(--rs);padding:12px 14px}
+.dial label{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px}
+.dial select{width:100%;font:inherit;font-size:14.5px;background:var(--paper);color:var(--ink);
+  border:1px solid var(--line);border-radius:8px;padding:7px 8px}
+.dial .why{font-size:12px;color:var(--muted);margin-top:6px}
+
+/* the mirror */
+#mirrorZone{background:var(--surround);border-radius:26px;padding:26px 18px 22px;margin:8px 0 18px}
+#mirror{max-width:640px;margin:0 auto;background:var(--mirror);border:3px solid var(--mirrorEdge);
+  border-radius:150px 150px 26px 26px;padding:34px 22px 22px;position:relative;
+  box-shadow:0 0 0 6px color-mix(in srgb,var(--mirrorEdge) 30%,transparent),0 18px 50px rgba(0,0,0,.45)}
+#bulbs{position:absolute;inset:-14px;pointer-events:none}
+.bulb{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--bulbOff);transition:background .4s,box-shadow .4s}
+#mirror.lit .bulb{background:var(--bulb);box-shadow:0 0 14px 3px color-mix(in srgb,var(--bulb) 65%,transparent)}
+#mirror.lit.redlit .bulb{background:var(--red);box-shadow:0 0 14px 3px color-mix(in srgb,var(--red) 60%,transparent)}
+#twin{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center}
+#twin .side .lbl{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:800}
+#twin .side .amt{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:clamp(24px,4.4vw,38px);font-weight:700;margin-top:2px}
+#banner{margin:16px auto 0;max-width:560px;text-align:center;border-radius:14px;padding:12px 16px;
+  font-weight:800;font-size:clamp(15px,2.6vw,19px);letter-spacing:.04em;border:2px solid transparent}
+#banner.red{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);border-color:var(--red)}
+#banner.amber{background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--amber);border-color:var(--amber)}
+#banner.green{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green);border-color:var(--green)}
+#banner.withheld{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red);border-color:var(--red)}
+#bannerSub{text-align:center;color:#cbb6be;font-size:13px;margin-top:10px}
+:root[data-theme="light"] #bannerSub{color:#cbb6be}
+
+/* KPIs */
+#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:0 0 18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi .n{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:24px;font-weight:700}
+.kpi .n.hot{color:var(--red)}
+.kpi .t{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:2px}
+.kpi .s{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+/* cards & tables */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 16px 10px;margin:0 0 16px}
+.card h2{margin:0 0 2px;font-size:17px}
+.card .sub{font-size:13px;color:var(--muted);margin:0 0 10px}
+.tscroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);text-align:left;
+  padding:7px 10px;border-bottom:1.5px solid var(--line);white-space:nowrap}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+td.id{font-family:var(--mono);font-size:12.5px;white-space:nowrap}
+td.money{font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+td .why{display:block;color:var(--muted);font-size:12px}
+.chip{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;border-radius:999px;padding:2.5px 10px;white-space:nowrap}
+.chip.never{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.chip.short{background:color-mix(in srgb,var(--amber) 16%,transparent);color:var(--amber)}
+.chip.fee{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.chip.dep{background:color-mix(in srgb,var(--blue) 14%,transparent);color:var(--blue)}
+.chip.dbl{background:color-mix(in srgb,var(--accent2) 15%,transparent);color:var(--accent2)}
+#refusals{margin:0;padding-left:20px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+#refusals li{margin:3px 0}
+#selfAudit{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:8px}
+.sa{font-size:12.5px;border-radius:999px;padding:5px 12px;font-weight:700}
+.sa.ok{background:color-mix(in srgb,var(--green) 13%,transparent);color:var(--green)}
+.sa.bad{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+
+#emptyState{text-align:center;color:var(--muted);padding:40px 10px;border:1.6px dashed var(--line);border-radius:var(--r);margin-bottom:18px}
+footer{border-top:1px solid var(--line);margin-top:28px;padding:20px 0 34px;color:var(--muted);font-size:13px}
+footer .wrap{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+
+@media (max-width:860px){#kpis{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){#inputs,#dials{grid-template-columns:1fr}#kpis{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:no-preference){
+  #results .card,#kpis .kpi,#mirrorZone{animation:fadeup .3s ease both}
+  @keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media print{#bar,#inputs,#sampleRow,#dials,#emptyState,button,footer .hideprint{display:none!important}
+  body{background:#fff;color:#000}.card{border:1px solid #999;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header id="bar"><div class="wrap">
+  <span id="logo"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#171114"/><rect x="14" y="10" width="36" height="44" rx="16" fill="#f6edf0" stroke="#8c2f52" stroke-width="3"/><circle cx="14" cy="18" r="3.4" fill="#f0b145"/><circle cx="14" cy="32" r="3.4" fill="#f0b145"/><circle cx="14" cy="46" r="3.4" fill="#f0b145"/><circle cx="50" cy="18" r="3.4" fill="#f0b145"/><circle cx="50" cy="32" r="3.4" fill="#f0b145"/><circle cx="50" cy="46" r="3.4" fill="#f0b145"/><path d="M24 38q8-10 16-14" stroke="#2f6d6a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+  The Appointment Auditor</span>
+  <span class="pill">runs offline · files stay on your computer</span>
+  <a class="pill" href="https://jonathangeorgegatz.github.io/tools/">More free tools</a>
+  <button id="toggleTheme" type="button">Lights</button>
+</div></header>
+
+<main class="wrap">
+<section id="hero">
+  <div class="eyebrow">Build It With AI · Episode 46 · free tool</div>
+  <h1>Find the appointments that walked out unpaid.</h1>
+  <p>Your booking app and your register don't talk. This page reads both exports and counts
+  what the book promised against what the drawer banked — finished visits never rung up, rings
+  that came in light, no-show fees your own policy says you were owed, deposits that vanished
+  into full-price charges. Nothing leaves your browser.</p>
+</section>
+
+<section id="inputs">
+  <div class="drop" id="dropA">
+    <h3>1 · The book — appointments export</h3>
+    <div class="cols">Appt, Date, Time, Minutes, Staff, Client, Service, Price, Status, Deposit</div>
+    <div class="got" id="gotA"></div>
+    <input type="file" id="fileAppts" accept=".csv,text/csv" hidden>
+  </div>
+  <div class="drop" id="dropS">
+    <h3>2 · The drawer — register export</h3>
+    <div class="cols">Receipt, Date, Client, Type, Amount</div>
+    <div class="got" id="gotS"></div>
+    <input type="file" id="fileSales" accept=".csv,text/csv" hidden>
+  </div>
+</section>
+<div id="sampleRow">
+  <button class="primary" id="btnRun" type="button">Audit the book</button>
+  <button class="ghost" id="btnSample" type="button">Try the sample salon</button>
+  <button class="ghost" id="btnCsv" type="button" disabled>Download findings (CSV)</button>
+  <button class="ghost" id="btnPrint" type="button" disabled>Print / PDF</button>
+</div>
+
+<section id="dials">
+  <div class="dial"><label for="dialForgive">Forgive a short ring up to</label>
+    <select id="dialForgive"><option value="0">$0 — flag every cent</option><option value="500" selected>$5</option><option value="1500">$15</option></select>
+    <div class="why">How far under the booked price a ring may fall before it's a finding.</div></div>
+  <div class="dial"><label for="dialFee">Your no-show fee policy</label>
+    <select id="dialFee"><option value="0">none</option><option value="25" selected>25% of the service</option><option value="50">50% of the service</option></select>
+    <div class="why">What your own policy says a no-show or late cancel owes.</div></div>
+  <div class="dial"><label for="dialWindow">Payment may land within</label>
+    <select id="dialWindow"><option value="0">same day</option><option value="1" selected>1 day</option><option value="3">3 days</option></select>
+    <div class="why">Card batches settle late; invoices later still.</div></div>
+</section>
+
+<div id="emptyState">Nothing audited yet — load both exports, or try the sample salon.</div>
+
+<div id="results" hidden>
+<section id="mirrorZone">
+  <div id="mirror"><div id="bulbs"></div>
+    <div id="twin">
+      <div class="side"><div class="lbl">The book says</div><div class="amt" id="mirrorBook">—</div></div>
+      <div class="side"><div class="lbl">The drawer says</div><div class="amt" id="mirrorDrawer">—</div></div>
+    </div>
+    <div id="banner"></div>
+  </div>
+  <div id="bannerSub"></div>
+</section>
+
+<section id="kpis"></section>
+
+<section class="card"><h2>Findings</h2><div class="sub" id="findingsSub"></div>
+  <div class="tscroll"><table id="findingsTable"><thead><tr>
+    <th>Appt</th><th>Date</th><th>Flag</th><th>Client · service</th><th>Staff</th><th>Booked</th><th>Rung</th><th>Gap</th>
+  </tr></thead><tbody></tbody></table></div></section>
+
+<section class="card"><h2>Per chair</h2><div class="sub">Booked value and leak by staff member.</div>
+  <div class="tscroll"><table id="staffTable"><thead><tr><th>Staff</th><th>Booked</th><th>Leak</th></tr></thead><tbody></tbody></table></div></section>
+
+<section class="card"><h2>Rung with no booking</h2><div class="sub" id="walkinsSub"></div>
+  <div class="tscroll"><table id="walkinsTable"><thead><tr><th>Receipt</th><th>Date</th><th>Client</th><th>Amount</th></tr></thead><tbody></tbody></table></div></section>
+
+<section class="card"><h2>Parked — needs a human</h2><div class="sub" id="parkedSub">Money the math can't settle.</div>
+  <div class="tscroll"><table id="parkedTable"><thead><tr><th>Id</th><th>Date</th><th>What</th><th>Client</th><th>Amount</th></tr></thead><tbody></tbody></table></div></section>
+
+<section class="card"><h2>Refused rows &amp; holding</h2><div class="sub" id="refusalsSub"></div>
+  <ul id="refusals"></ul></section>
+
+<section class="card"><h2>Self-audit</h2><div class="sub">The page checks its own arithmetic every run.</div>
+  <div id="selfAudit"></div></section>
+</div>
+</main>
+
+<footer><div class="wrap">
+  <span>Built on camera — <a href="https://www.youtube.com/@jonathangatz">Build It With AI</a></span>
+  <span class="hideprint">Reads your files and changes nothing. Arithmetic, not legal or accounting advice.</span>
+</div></footer>
+
+<script>/* The Appointment Auditor — engine (the law, implemented).
+   Pure function: ENGINE.audit(apptText, salesText, {forgive, feePct, window}).
+   Runs in the browser and in node. Money is integer cents throughout. */
+(function (root) {
+"use strict";
+
+/* ---------------- CSV ---------------- */
+function parseCSV(text) {
+  // returns [{line, fields}] for every non-blank record, header included.
+  // CRLF -> LF first (lone \r is data). A quote opens quoting only at the very
+  // first character of a field; stray characters after the closing quote are
+  // appended; a quote mid-field is data. Blank = whitespace-only, no comma/quote.
+  text = text.replace(/^﻿/, "").replace(/\r\n/g, "\n");
+  var rows = [], field = "", fields = [], inQ = false, atFieldStart = true;
+  var line = 1, startLine = 1, sawComma = false, sawQuote = false;
+  function endField() { fields.push(field); field = ""; atFieldStart = true; }
+  function endRow() {
+    endField();
+    var blank = !sawComma && !sawQuote && fields.length === 1 && fields[0].trim() === "";
+    if (!blank) {
+      rows.push({ line: startLine, fields: fields.map(function (f) { return f.trim(); }) });
+    }
+    fields = []; sawComma = false; sawQuote = false;
+  }
+  for (var i = 0; i < text.length; i++) {
+    var ch = text[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQ = false;              // closed; stray chars until , or \n append
+      } else { field += ch; if (ch === "\n") line++; }
+    } else if (ch === '"' && atFieldStart) { inQ = true; sawQuote = true; atFieldStart = false; }
+    else if (ch === ",") { endField(); sawComma = true; }
+    else if (ch === "\n") { endRow(); line++; startLine = line; }
+    else { field += ch; atFieldStart = false; }
+  }
+  if (field !== "" || fields.length || sawComma || sawQuote || inQ) {
+    // last record without trailing newline (or an unterminated quote)
+    if (!(field === "" && fields.length === 0 && !sawComma && !sawQuote)) endRow();
+  }
+  return rows;
+}
+
+/* ---------------- field parsers ---------------- */
+var DAYS_IN = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+function parseDate(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else {
+    m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if (!m) return null;
+    mo = +m[1]; d = +m[2]; y = +m[3];
+  }
+  if (mo < 1 || mo > 12 || d < 1) return null;
+  var dim = DAYS_IN[mo - 1] + (mo === 2 && isLeap(y) ? 1 : 0);
+  if (d > dim) return null;
+  return { y: y, m: mo, d: d };
+}
+function serial(dt) { // days since epoch-ish; monotonic over calendar dates
+  var y = dt.y, m = dt.m, d = dt.d;
+  var a = Math.floor((14 - m) / 12), y2 = y + 4800 - a, m2 = m + 12 * a - 3;
+  return d + Math.floor((153 * m2 + 2) / 5) + 365 * y2 + Math.floor(y2 / 4) - Math.floor(y2 / 100) + Math.floor(y2 / 400) - 32045;
+}
+function iso(dt) {
+  return dt.y + "-" + String(dt.m).padStart(2, "0") + "-" + String(dt.d).padStart(2, "0");
+}
+function parseTime(s) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (!m) return null;
+  var h = +m[1], mi = +m[2];
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+function parseMoney(s) {
+  if (s === "") return null;
+  var m = /^\$?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) return null;
+  var whole = +m[1].replace(/,/g, "");
+  var frac = m[2] === undefined ? 0 : +(m[2].length === 1 ? m[2] + "0" : m[2]);
+  return whole * 100 + frac;
+}
+function parseInt5(s) {
+  if (!/^\d+$/.test(s)) return null;
+  var n = +s;
+  return (n >= 5 && n <= 480) ? n : null;
+}
+var STATUSES = { "completed": "completed", "no-show": "no-show", "no show": "no-show",
+  "noshow": null, "late-cancel": "late-cancel", "late cancel": "late-cancel",
+  "cancelled": "cancelled", "canceled": "cancelled" };
+var TYPES = { "service": "service", "retail": "retail", "fee": "fee" };
+function ckey(s) { return s.replace(/\s+/g, " ").trim().toLowerCase(); }
+function round1(x) { return Math.round(x * 10) / 10; }
+
+/* ---------------- file loading ---------------- */
+var A_COLS = ["Appt", "Date", "Time", "Minutes", "Staff", "Client", "Service", "Price", "Status", "Deposit"];
+var S_COLS = ["Receipt", "Date", "Client", "Type", "Amount"];
+
+function loadFile(text, cols, fname, refusals) {
+  var rows = parseCSV(text);
+  if (!rows.length) {
+    refusals.push({ file: fname, line: 1, reason: "missing column " + cols[0] });
+    return { rows: [], counted: 0, headerBad: true };
+  }
+  var header = rows[0].fields.map(function (h) { return h.toLowerCase(); });
+  var idx = {}, missing = null;
+  for (var c = 0; c < cols.length; c++) {
+    var at = header.indexOf(cols[c].toLowerCase());
+    if (at < 0) { missing = cols[c]; break; }
+    idx[cols[c]] = at;
+  }
+  var data = rows.slice(1);
+  if (missing !== null) {
+    refusals.push({ file: fname, line: 1, reason: "missing column " + missing });
+    return { rows: [], counted: data.length, headerBad: true };
+  }
+  var out = [];
+  for (var i = 0; i < data.length; i++) {
+    var r = data[i], f = r.fields;
+    if (f.length !== rows[0].fields.length) {
+      refusals.push({ file: fname, line: r.line, reason: "wrong number of fields" });
+      continue;
+    }
+    var rec = { line: r.line };
+    var bad = null;
+    for (var c2 = 0; c2 < cols.length && !bad; c2++) {
+      var name = cols[c2], v = f[idx[name]];
+      if (v === "" && !(fname === "appointments" && name === "Deposit")) bad = "missing " + name;
+      else rec[name] = v;
+    }
+    if (bad) { refusals.push({ file: fname, line: r.line, reason: bad }); continue; }
+    out.push(rec);
+  }
+  return { rows: out, counted: data.length, headerBad: false };
+}
+
+/* ---------------- core audit (one pass over given kept rows) ---------------- */
+function core(aRecs, sRecs, dials) {
+  var forgive = dials.forgive, feePct = dials.feePct, win = dials.window;
+
+  // group completed appts by (date, client key)
+  var completed = aRecs.filter(function (a) { return a.status === "completed"; });
+  completed.sort(function (x, y) {
+    return x.dateIso < y.dateIso ? -1 : x.dateIso > y.dateIso ? 1 :
+      x.ck < y.ck ? -1 : x.ck > y.ck ? 1 :
+      x.timeMin - y.timeMin || (x.Appt < y.Appt ? -1 : x.Appt > y.Appt ? 1 : 0);
+  });
+  var groups = [], gkey = null, cur = null;
+  completed.forEach(function (a) {
+    var k = a.dateIso + "|" + a.ck;
+    if (k !== gkey) { gkey = k; cur = []; groups.push(cur); }
+    cur.push(a);
+  });
+
+  // sales pools in scan order
+  var svc = sRecs.filter(function (s) { return s.type === "service"; });
+  var fees = sRecs.filter(function (s) { return s.type === "fee"; });
+  function scanSort(x, y) {
+    return x.dateIso < y.dateIso ? -1 : x.dateIso > y.dateIso ? 1 :
+      x.Receipt < y.Receipt ? -1 : x.Receipt > y.Receipt ? 1 : 0;
+  }
+  svc.sort(scanSort); fees.sort(scanSort);
+
+  var findings = [], parked = [], walkins = [];
+  var neverRung = 0, shortRung = 0, uncollected = 0, depNA = 0, depNACount = 0;
+  var matchedCount = 0, neverCount = 0, shortCount = 0, forgivenCount = 0, forgivenCents = 0;
+  var uncollectedCount = 0, overCollectedCount = 0;
+  var banked = 0;
+  var staffMap = {};
+  function staffAdd(name, bookedC, leakC) {
+    if (!staffMap[name]) staffMap[name] = { staff: name, booked: 0, leak: 0 };
+    staffMap[name].booked += bookedC; staffMap[name].leak += leakC;
+  }
+
+  groups.forEach(function (g) {
+    var D = g[0].serial;
+    function eligible(pool) {
+      return pool.filter(function (s) {
+        return !s.used && s.ck === g[0].ck && s.serial >= D && s.serial <= D + win;
+      });
+    }
+    var unmatched = g.slice();
+    if (g.length >= 2) {
+      var sum = 0;
+      g.forEach(function (a) { sum += a.T; });
+      var el = eligible(svc);
+      for (var i = 0; i < el.length; i++) {
+        if (el[i].amount === sum) {
+          el[i].used = true; banked += el[i].amount;
+          matchedCount += g.length; unmatched = [];
+          break;
+        }
+      }
+    }
+    unmatched.forEach(function (a) {
+      var el = eligible(svc), hit = null;
+      for (var i = 0; i < el.length; i++) {
+        var amt = el[i].amount;
+        if (amt >= a.T - 2000 && amt <= a.price + 2000) { hit = el[i]; break; }
+      }
+      if (!hit) {
+        neverCount++; neverRung += a.T;
+        staffAdd(a.Staff, 0, a.T);
+        findings.push({ kind: "never-rung", appt: a.Appt, date: a.dateIso, time: a.Time,
+          staff: a.Staff, client: a.Client, service: a.Service, price: a.price,
+          deposit: a.deposit, leak: a.T, _c: a.T });
+        return;
+      }
+      hit.used = true; banked += hit.amount; matchedCount++;
+      if (hit.amount < a.T) {
+        var gap = a.T - hit.amount;
+        if (gap > forgive) {
+          shortCount++; shortRung += gap;
+          staffAdd(a.Staff, 0, gap);
+          findings.push({ kind: "short-rung", appt: a.Appt, date: a.dateIso, staff: a.Staff,
+            client: a.Client, service: a.Service, price: a.price, deposit: a.deposit,
+            amount: hit.amount, gap: gap, _c: gap });
+        } else { forgivenCount++; forgivenCents += gap; }
+      } else if (hit.amount >= a.price && a.deposit > 0) {
+        depNACount++; depNA += a.deposit;
+        findings.push({ kind: "deposit-not-applied", appt: a.Appt, date: a.dateIso,
+          client: a.Client, service: a.Service, price: a.price, amount: hit.amount,
+          deposit: a.deposit, _c: a.deposit });
+      }
+    });
+  });
+
+  var booked = 0;
+  completed.forEach(function (a) { booked += a.price; banked += 0; staffAdd(a.Staff, a.price, 0); });
+  completed.forEach(function (a) { banked += a.deposit; });
+
+  // missed appointments
+  var missed = aRecs.filter(function (a) { return a.status === "no-show" || a.status === "late-cancel"; });
+  missed.sort(function (x, y) {
+    return x.dateIso < y.dateIso ? -1 : x.dateIso > y.dateIso ? 1 :
+      x.ck < y.ck ? -1 : x.ck > y.ck ? 1 :
+      x.timeMin - y.timeMin || (x.Appt < y.Appt ? -1 : x.Appt > y.Appt ? 1 : 0);
+  });
+  if (feePct > 0) {
+    missed.forEach(function (a) {
+      var policy = Math.floor((a.price * feePct + 50) / 100);
+      var credit = a.deposit;
+      for (var i = 0; i < fees.length; i++) {
+        var s = fees[i];
+        if (!s.used && s.ck === a.ck && s.serial >= a.serial && s.serial <= a.serial + win) {
+          s.used = true; credit += s.amount; break;
+        }
+      }
+      if (credit < policy) {
+        var gap = policy - credit;
+        uncollectedCount++; uncollected += gap;
+        staffAdd(a.Staff, 0, gap);
+        findings.push({ kind: "uncollected-fee", appt: a.Appt, date: a.dateIso, staff: a.Staff,
+          client: a.Client, service: a.Service, price: a.price, status: a.status,
+          policyFee: policy, credited: credit, gap: gap, _c: gap });
+      } else if (credit > policy) overCollectedCount++;
+    });
+  }
+  fees.forEach(function (s) {
+    if (!s.used) parked.push({ kind: "orphan-fee", receipt: s.Receipt, date: s.dateIso,
+      client: s.Client, amount: s.amount, _id: s.Receipt });
+  });
+
+  // cancellations with deposits
+  aRecs.forEach(function (a) {
+    if (a.status === "cancelled" && a.deposit > 0) {
+      parked.push({ kind: "cancel-deposit", appt: a.Appt, date: a.dateIso, client: a.Client,
+        service: a.Service, amount: a.deposit, _id: a.Appt });
+    }
+  });
+
+  // walk-ins
+  var walkinCents = 0;
+  svc.forEach(function (s) {
+    if (!s.used) {
+      walkins.push({ receipt: s.Receipt, date: s.dateIso, client: s.Client, amount: s.amount });
+      walkinCents += s.amount;
+    }
+  });
+  walkins.sort(function (x, y) {
+    return x.date < y.date ? -1 : x.date > y.date ? 1 : x.receipt < y.receipt ? -1 : x.receipt > y.receipt ? 1 : 0;
+  });
+
+  // double-booked
+  var byStaff = {};
+  completed.forEach(function (a) {
+    (byStaff[a.Staff] = byStaff[a.Staff] || []).push(a);
+  });
+  var pairs = [];
+  Object.keys(byStaff).forEach(function (st) {
+    var list = byStaff[st].slice().sort(function (x, y) {
+      var xs = x.serial * 1440 + x.timeMin, ys = y.serial * 1440 + y.timeMin;
+      return xs - ys || (x.Appt < y.Appt ? -1 : x.Appt > y.Appt ? 1 : 0);
+    });
+    for (var i = 0; i < list.length; i++) {
+      for (var j = i + 1; j < list.length; j++) {
+        var a = list[i], b = list[j];
+        var a0 = a.serial * 1440 + a.timeMin, a1 = a0 + a.minutes;
+        var b0 = b.serial * 1440 + b.timeMin, b1 = b0 + b.minutes;
+        if (b0 >= a1) break;                 // list sorted by start; nothing later overlaps
+        if (a0 < b1 && b0 < a1) {
+          var lo = a.Appt < b.Appt ? a.Appt : b.Appt, hi = a.Appt < b.Appt ? b.Appt : a.Appt;
+          // earlier-starting appointment (ties by id): list order gives it = a
+          pairs.push({ kind: "double-booked", staff: st, date: a.dateIso, a: lo, b: hi,
+            _c: 0, _t: a0 });
+        }
+      }
+    }
+  });
+  pairs.sort(function (x, y) {
+    return x._t - y._t || (x.a < y.a ? -1 : x.a > y.a ? 1 : 0) || (x.b < y.b ? -1 : x.b > y.b ? 1 : 0);
+  });
+  pairs.forEach(function (p) { delete p._t; findings.push(p); });
+
+  findings.sort(function (x, y) {
+    if (y._c !== x._c) return y._c - x._c;
+    var xa = x.appt || x.a, ya = y.appt || y.a;
+    return xa < ya ? -1 : xa > ya ? 1 : 0;
+  });
+  findings.forEach(function (f) { delete f._c; });
+  parked.sort(function (x, y) {
+    return x.date < y.date ? -1 : x.date > y.date ? 1 : x._id < y._id ? -1 : x._id > y._id ? 1 : 0;
+  });
+  parked.forEach(function (p) { delete p._id; });
+
+  var leak = neverRung + shortRung + uncollected;
+  var leakPct = booked === 0 ? 0 : Math.floor((leak * 2000 + booked) / (2 * booked)) / 10;
+  var perStaff = Object.keys(staffMap).sort().map(function (k) { return staffMap[k]; });
+
+  return {
+    totals: { booked: booked, banked: banked, leak: leak, leakPct: leakPct,
+      completedCount: completed.length, matchedCount: matchedCount,
+      neverRungCount: neverCount, shortCount: shortCount,
+      forgivenCount: forgivenCount, forgivenCents: forgivenCents,
+      missedCount: missed.length, uncollectedCount: uncollectedCount,
+      overCollectedCount: overCollectedCount,
+      walkinCount: walkins.length, walkinCents: walkinCents,
+      doubleBookedPairs: pairs.length },
+    buckets: { neverRung: neverRung, shortRung: shortRung, uncollectedFees: uncollected,
+      depositsNotApplied: depNA, depositsNotAppliedCount: depNACount },
+    findings: findings, parked: parked, walkins: walkins, perStaff: perStaff,
+    sums: { leakCheck: neverRung + shortRung + uncollected,
+      conserve: matchedCount + neverCount === completed.length }
+  };
+}
+
+/* ---------------- row keeping (refusals, holding) ---------------- */
+function keepAppts(loaded, refusals, held) {
+  var kept = [], ids = {};
+  loaded.rows.forEach(function (r) {
+    var reason = null;
+    var dt = parseDate(r.Date);
+    if (!dt) reason = "bad date";
+    var tm = reason ? null : parseTime(r.Time);
+    if (!reason && tm === null) reason = "bad time";
+    var mins = reason ? null : parseInt5(r.Minutes);
+    if (!reason && mins === null) reason = "bad minutes";
+    var price = reason ? null : parseMoney(r.Price);
+    if (!reason && price === null) reason = "bad money Price";
+    var dep = 0;
+    if (!reason) {
+      if (r.Deposit === undefined || r.Deposit === "") dep = 0;
+      else { dep = parseMoney(r.Deposit); if (dep === null) reason = "bad money Deposit"; }
+    }
+    var status = null;
+    if (!reason) {
+      status = STATUSES[r.Status.toLowerCase().replace(/\s+/g, " ").trim()] || null;
+      if (!status) reason = "unknown status";
+    }
+    if (!reason && dep > price) reason = "deposit exceeds price";
+    if (reason) { refusals.push({ file: "appointments", line: r.line, reason: reason }); return; }
+    if (ids[r.Appt]) { held.push({ file: "appointments", line: r.line, id: r.Appt }); return; }
+    ids[r.Appt] = true;
+    kept.push({ line: r.line, Appt: r.Appt, dateIso: iso(dt), serial: serial(dt),
+      Time: r.Time, timeMin: tm, minutes: mins, Staff: r.Staff, Client: r.Client,
+      ck: ckey(r.Client), Service: r.Service, price: price, status: status,
+      deposit: dep, T: price - dep });
+  });
+  return kept;
+}
+function keepSales(loaded, refusals, held) {
+  var kept = [], ids = {};
+  loaded.rows.forEach(function (r) {
+    var reason = null;
+    var dt = parseDate(r.Date);
+    if (!dt) reason = "bad date";
+    var amt = reason ? null : parseMoney(r.Amount);
+    if (!reason && amt === null) reason = "bad money Amount";
+    var typ = null;
+    if (!reason) {
+      typ = TYPES[r.Type.toLowerCase().trim()] || null;
+      if (!typ) reason = "unknown type";
+    }
+    if (reason) { refusals.push({ file: "sales", line: r.line, reason: reason }); return; }
+    if (ids[r.Receipt]) { held.push({ file: "sales", line: r.line, id: r.Receipt }); return; }
+    ids[r.Receipt] = true;
+    kept.push({ line: r.line, Receipt: r.Receipt, dateIso: iso(dt), serial: serial(dt),
+      Client: r.Client, ck: ckey(r.Client), type: typ, amount: amt, used: false });
+  });
+  return kept;
+}
+
+function bannerFor(leakPct) {
+  if (leakPct > 5.0) return { level: "red", text: "DO NOT BLAME A SLOW MONTH" };
+  if (leakPct > 2.0) return { level: "amber", text: "THE BOOK AND THE DRAWER DISAGREE" };
+  return { level: "green", text: "THE BOOK AND THE DRAWER AGREE" };
+}
+
+/* ---------------- the audit ---------------- */
+function audit(apptText, salesText, dials) {
+  dials = { forgive: dials.forgive, feePct: dials.feePct, window: dials.window };
+  var refusals = [], held = [];
+  var la = loadFile(apptText, A_COLS, "appointments", refusals);
+  var ls = loadFile(salesText, S_COLS, "sales", refusals);
+  var aKept = keepAppts(la, refusals, held);
+  var sKept = keepSales(ls, refusals, held);
+
+  // refusal rates (counted = all data rows incl. header-bad silent refusals)
+  function refusedIn(f) { return refusals.filter(function (r) { return r.file === f; }).length; }
+  var aRef = la.headerBad ? la.counted || 1 : refusedIn("appointments");
+  var sRef = ls.headerBad ? ls.counted || 1 : refusedIn("sales");
+  var c1 = (la.counted === 0 ? aRef === 0 : aRef * 100 <= 10 * la.counted) &&
+           (ls.counted === 0 ? sRef === 0 : sRef * 100 <= 10 * ls.counted);
+
+  function fileOrder(x, y) {
+    if (x.file !== y.file) return x.file === "appointments" ? -1 : 1;
+    return x.line - y.line;
+  }
+  refusals.sort(fileOrder); held.sort(fileOrder);
+
+  var res = core(aKept, sKept.map(function (s) { return Object.assign({}, s); }), dials);
+  var c2 = res.sums.leakCheck === res.totals.leak;
+  var c3 = res.sums.conserve;
+
+  // order shuffle: the WHOLE pipeline on reversed data records
+  var ref2 = [], held2 = [];
+  var aKept2 = keepAppts({ rows: la.rows.slice().reverse(), counted: la.counted, headerBad: la.headerBad }, ref2, held2);
+  var sKept2 = keepSales({ rows: ls.rows.slice().reverse(), counted: ls.counted, headerBad: ls.headerBad }, ref2, held2);
+  var res2 = core(aKept2, sKept2.map(function (s) { return Object.assign({}, s); }), dials);
+  var ban1 = bannerFor(res.totals.leakPct), ban2 = bannerFor(res2.totals.leakPct);
+  var c4 = JSON.stringify([res.totals, res.buckets, ban1]) === JSON.stringify([res2.totals, res2.buckets, ban2]);
+
+  var checks = [
+    { name: "refusal rate ≤ 10% per file", pass: c1 },
+    { name: "buckets sum to the leak", pass: c2 },
+    { name: "every completed visit accounted for", pass: c3 },
+    { name: "order-shuffled re-run agrees", pass: c4 }
+  ];
+  var trusted = c1 && c2 && c3 && c4;
+
+  if (!trusted) {
+    return { dials: dials, trusted: false,
+      banner: { level: "withheld", text: "DO NOT TRUST THIS AUDIT" },
+      totals: null, buckets: null, findings: [], parked: [], walkins: [], perStaff: [],
+      held: held, refusals: refusals,
+      selfAudit: { checks: checks, trusted: false } };
+  }
+  return { dials: dials, trusted: true, banner: bannerFor(res.totals.leakPct),
+    totals: res.totals, buckets: res.buckets, findings: res.findings, parked: res.parked,
+    walkins: res.walkins, perStaff: res.perStaff, held: held, refusals: refusals,
+    selfAudit: { checks: checks, trusted: true } };
+}
+
+var ENGINE = { audit: audit };
+if (typeof module !== "undefined" && module.exports) module.exports = ENGINE;
+else root.ENGINE = ENGINE;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+var SAMPLE_A = "Appt,Date,Time,Minutes,Staff,Client,Service,Price,Status,Deposit\nA-1004,2026-01-03,10:00,30,Keiko,Marisol Iverson,Blowout,45.00,completed,\nA-1001,2026-01-03,14:30,120,Luz,Walt Oyelaran,Full Highlights,190.00,completed,50.00\nA-1002,2026-01-03,15:30,45,Keiko,Marisol Reyes,Cut & Finish,68.00,completed,\nA-1007,2026-01-05,10:00,150,Dana,Sofia Whitlock,Balayage & Gloss,245.00,completed,50.00\nA-1010,2026-01-06,14:00,60,Keiko,Noel Delacroix,Updo,85.00,completed,\nA-1013,2026-01-07,14:30,30,Dana,Ruth Barlow,Men's Cut,38.00,completed,\nA-1829,2026-01-08,11:00,120,Luz,Desmond Huang,Full Highlights,190.00,no-show,50.00\nA-1016,2026-01-08,13:00,60,Dana,Stu Delacroix,Updo,85.00,completed,\nA-1019,2026-01-09,9:00,15,Luz,Walt Marsh,Brow Wax,18.00,completed,\nA-1022,2026-01-10,10:30,90,Dana,Desmond Huang,Color Retouch,115.00,completed,\nA-1020,2026-01-10,16:30,45,Keiko,Stu Reyes,Cut & Finish,68.00,completed,\nA-1023,2026-01-10,9:00,120,Luz,Ruth Oyelaran,Full Highlights,190.00,completed,50.00\nA-1027,2026-01-12,16:30,30,Dana,Gideon Mott,Blowout,45.00,completed,\nA-1025,2026-01-12,17:00,60,Luz,Noel Winterbourne,Updo,85.00,completed,\nA-1903,2026-01-13,13:30,45,Keiko,Val Finch,Cut & Finish,68.00,cancelled,\nA-1030,2026-01-13,17:00,30,Luz,Anya Haas,Gloss,55.00,completed,\nA-1032,2026-01-15,11:00,90,Luz,Kofi Castellano,Color Retouch,115.00,completed,\nA-1035,2026-01-15,12:30,20,Dana,Noel Barlow,Deep Condition,35.00,completed,\nA-1832,2026-01-16,15:30,120,Dana,Nadia Iverson,Full Highlights,190.00,no-show,\nA-1037,2026-01-16,16:30,15,Luz,Felix Mott,Brow Wax,18.00,completed,\nA-1046,2026-01-17,11:00,45,Keiko,Imani Soto,Cut & Finish,68.00,completed,\nA-1040,2026-01-17,15:30,50,Keiko,Bree Barlow,\"Wash, Cut & Finish\",72.00,completed,\nA-1043,2026-01-17,15:30,150,Luz,Ivo Ash,Balayage & Gloss,245.00,completed,50.00\nA-1047,2026-01-17,17:00,30,Keiko,Theo Bright,Blowout,45.00,completed,\nA-1049,2026-01-20,12:30,105,Luz,Val Vega,Partial Highlights,150.00,completed,\nA-1758,2026-01-20,15:30,45,Keiko,Ruth Barlow,Cut & Finish,68.00,completed,\nA-1051,2026-01-20,17:00,20,Dana,Yara Ash,Kids Cut,28.00,completed,\nA-1054,2026-01-21,13:00,30,Dana,Celeste Castellano,Men's Cut,38.00,completed,\nA-1056,2026-01-21,13:00,20,Keiko,Gideon Winterbourne,Deep Condition,35.00,completed,\nA-1905,2026-01-21,15:30,120,Dana,Ezra Huang,Full Highlights,190.00,cancelled,\nA-1061,2026-01-22,10:30,20,Keiko,Anya Dunmore,Kids Cut,28.00,completed,\nA-1059,2026-01-22,13:30,90,Keiko,Pia Mott,Color Retouch,115.00,completed,\nA-1833,2026-01-24,10:30,30,Dana,Celeste Castellano,Blowout,45.00,no-show,\nA-1062,2026-01-24,13:30,20,Keiko,Yara Haas,Deep Condition,35.00,completed,\nA-1068,2026-01-24,13:30,105,Dana,Priya Lindqvist,Partial Highlights,150.00,completed,50.00\nA-1071,2026-01-24,15:30,50,Luz,Anya Mott,\"Wash, Cut & Finish\",72.00,completed,\nA-1065,2026-01-24,9:30,20,Dana,Ivo Delacroix,Deep Condition,35.00,completed,\nA-1072,2026-01-26,14:00,60,Keiko,Walt Soto,Updo,85.00,completed,\nA-1073,2026-01-27,10:00,60,Luz,Roscoe Lindqvist,Updo,85.00,completed,\nA-1075,2026-01-29,12:30,120,Dana,Sofia Barlow,Full Highlights,190.00,completed,50.00\nA-9001,2026-02-30,10:00,45,Dana,Pat Qualm,Cut & Finish,68.00,completed,\nA-1906,2026-01-29,15:30,30,Dana,Noel Barlow,Blowout,45.00,cancelled,\nA-1076,2026-01-30,13:00,20,Dana,Anya Oyelaran,Deep Condition,35.00,completed,\nA-1078,2026-01-31,13:00,30,Keiko,Ruth Barlow,Men's Cut,38.00,completed,\nA-1080,2026-01-31,14:00,120,Keiko,Pia Iverson,Full Highlights,190.00,completed,50.00\nA-1081,2026-01-31,14:30,50,Dana,Omar Quist,\"Wash, Cut & Finish\",72.00,completed,\nA-1836,2026-02-02,11:30,90,Luz,Ivo Bright,Color Retouch,115.00,no-show,\nA-1084,2026-02-02,13:30,60,Keiko,Kofi Vega,Updo,85.00,completed,\nA-1759,2026-02-03,13:30,30,Luz,Harriet Whitlock,Men's Cut,38.00,completed,\nA-1086,2026-02-05,11:00,50,Dana,Val Grover,\"Wash, Cut & Finish\",72.00,completed,\nA-1085,2026-02-05,16:30,20,Dana,June Winterbourne,Deep Condition,35.00,completed,\nA-1907,2026-02-06,15:00,105,Keiko,Priya Marsh,Partial Highlights,150.00,cancelled,\nA-1807,2026-02-06,9:00,30,Dana,Kofi Oyelaran,Gloss,55.00,completed,\nA-1804,2026-02-06,9:30,45,Dana,Kofi Oyelaran,Cut & Finish,68.00,completed,\nA-1093,2026-02-07,10:30,120,Luz,Desmond Huang,Full Highlights,190.00,completed,50.00\nA-1087,2026-02-07,15:00,105,Luz,Ivo Iverson,Partial Highlights,150.00,completed,\nA-1090,2026-02-07,17:00,90,Keiko,Hank Winterbourne,Color Retouch,115.00,completed,\nA-1096,2026-02-07,17:00,120,Dana,Pia Delacroix,Full Highlights,190.00,completed,50.00\nA-1837,2026-02-10,13:00,30,Luz,Roscoe Barlow,Blowout,45.00,no-show,\nA-1099,2026-02-10,14:00,60,Keiko,Anya Delacroix,Updo,85.00,completed,\nA-1100,2026-02-10,15:30,20,Keiko,Ruth Soto,Deep Condition,35.00,completed,\nA-1103,2026-02-11,12:30,45,Dana,Kofi Castellano,Cut & Finish,68.00,completed,\nA-1106,2026-02-12,16:00,90,Keiko,Ivo Delacroix,Color Retouch,115.00,completed,\nA-1109,2026-02-14,10:30,120,Dana,Lena Iverson,Full Highlights,190.00,completed,50.00\nA-1737,2026-02-14,11:00,50,Luz,Noel Iverson,\"Wash, Cut & Finish\",72.00,completed,\nA-1110,2026-02-14,16:00,50,Luz,Walt Quist,\"Wash, Cut & Finish\",72.00,completed,\nA-1909,2026-02-14,9:30,30,Dana,Harriet Whitlock,Blowout,45.00,cancelled,\nA-1762,2026-02-17,11:00,90,Luz,Harriet Bright,Color Retouch,115.00,completed,\nA-1113,2026-02-17,12:30,45,Keiko,Marisol Soto,Cut & Finish,68.00,completed,\nA-1116,2026-02-18,14:30,20,Luz,June Ash,Kids Cut,28.00,completed,\nA-1838,2026-02-18,14:30,30,Keiko,Caleb Lindqvist,Blowout,45.00,late-cancel,\nA-1746,2026-02-18,16:00,30,Dana,Kofi Oyelaran,Gloss,55.00,completed,\nA-1115,2026-02-18,9:00,60,Dana,Desmond Whitlock,Updo,85.00,completed,\nA-1120,2026-02-19,14:00,150,Keiko,Harriet Bright,Balayage & Gloss,245.00,completed,\nA-1119,2026-02-19,9:30,120,Keiko,Theo Bright,Full Highlights,190.00,completed,\nA-1121,2026-02-20,10:30,180,Dana,Caleb Lindqvist,Keratin Smoothing,260.00,completed,50.00\nA-1124,2026-02-20,11:30,180,Luz,Sofia Iverson,Keratin Smoothing,260.00,completed,50.00\nA-1129,2026-02-21,13:30,20,Luz,Ivo Iverson,Deep Condition,35.00,completed,\nA-1127,2026-02-21,14:00,90,Luz,Desmond Huang,Color Retouch,115.00,completed,\nA-1131,2026-02-21,17:00,15,Dana,Kofi Iverson,Brow Wax,18.00,completed,\nA-1132,2026-02-23,10:30,180,Luz,Sofia Finch,Keratin Smoothing,260.00,completed,\nA-1135,2026-02-23,15:30,20,Dana,Marcus Nakamura,Deep Condition,35.00,completed,\nA-1910,2026-02-23,15:30,30,Keiko,Val Bright,Gloss,55.00,cancelled,\nA-1136,2026-02-24,9:00,20,Luz,Priya Ash,Deep Condition,35.00,completed,\nA-1139,2026-02-25,14:30,20,Keiko,Sofia Finch,Kids Cut,28.00,completed,\nA-1839,2026-02-26,14:30,150,Luz,Harriet Whitlock,Balayage & Gloss,245.00,late-cancel,50.00\nA-1142,2026-02-26,15:30,30,Dana,Caleb Lindqvist,Men's Cut,38.00,completed,\nA-1144,2026-02-27,11:00,20,Luz,Celeste Quist,Deep Condition,35.00,completed,\nA-1149,2026-02-28,10:00,150,Dana,Paloma Lindqvist,Balayage & Gloss,245.00,completed,50.00\nA-1146,2026-02-28,10:30,15,Keiko,Nadia Iverson,Brow Wax,18.00,completed,\nA-1147,2026-02-28,17:00,20,Dana,Pia Iverson,Deep Condition,35.00,completed,\nA-1151,2026-03-02,14:30,20,Luz,Lena Oyelaran,Kids Cut,28.00,completed,\nA-1154,2026-03-03,14:00,90,Dana,Gideon Lindqvist,Color Retouch,115.00,completed,\nA-1765,2026-03-03,15:30,150,Dana,Sofia Nakamura,Balayage & Gloss,245.00,completed,\nA-1912,2026-03-03,9:00,60,Dana,Ruth Soto,Updo,85.00,cancelled,\nA-1157,2026-03-04,16:00,30,Dana,Yara Ash,Gloss,55.00,completed,\nA-1158,2026-03-05,16:00,105,Luz,June Pemberton,Partial Highlights,150.00,completed,50.00\nA-1161,2026-03-06,13:00,30,Keiko,Bree Barlow,Men's Cut,38.00,completed,\nA-1840,2026-03-06,15:30,180,Keiko,Omar Okafor,Keratin Smoothing,260.00,late-cancel,\nA-1162,2026-03-07,16:00,15,Keiko,Celeste Castellano,Brow Wax,18.00,completed,\nA-1165,2026-03-07,16:30,20,Keiko,Ezra Soto,Kids Cut,28.00,completed,\nA-1164,2026-03-07,17:00,30,Dana,Imani Huang,Gloss,55.00,completed,\nA-1168,2026-03-09,15:00,20,Dana,Pia Iverson,Kids Cut,28.00,completed,\nA-1174,2026-03-10,15:00,20,Luz,Val Finch,Deep Condition,35.00,completed,\nA-1171,2026-03-10,15:30,15,Dana,Jun Quist,Brow Wax,18.00,completed,\nA-1177,2026-03-11,10:00,90,Keiko,Imani Soto,Color Retouch,115.00,completed,\nA-1915,2026-03-11,9:30,30,Luz,Priya Lindqvist,Gloss,55.00,cancelled,\nA-1179,2026-03-12,11:00,30,Dana,Val Oyelaran,Blowout,45.00,completed,\nA-1178,2026-03-12,13:30,20,Keiko,Roscoe Barlow,Kids Cut,28.00,completed,\nA-1824,2026-03-13,14:30,150,Keiko,Sofia Iverson,Balayage & Gloss,245.00,completed,50.00\nA-1181,2026-03-14,11:30,20,Luz,Walt Marsh,Kids Cut,28.00,completed,\nA-1182,2026-03-14,13:00,15,Dana,Jun Iverson,Brow Wax,18.00,completed,\nA-1184,2026-03-14,16:30,30,Keiko,Omar Okafor,Gloss,55.00,completed,\nA-1843,2026-03-14,16:30,20,Luz,Marisol Iverson,Kids Cut,28.00,late-cancel,\nA-1185,2026-03-16,14:30,20,Dana,Ezra Huang,Deep Condition,35.00,completed,\nA-1191,2026-03-17,11:00,20,Luz,Nadia Nakamura,Kids Cut,28.00,completed,\nA-1188,2026-03-17,15:00,30,Dana,Greta Quist,Gloss,55.00,completed,\nA-1768,2026-03-17,9:30,30,Keiko,Imani Soto,Blowout,45.00,completed,\nA-1194,2026-03-18,12:30,105,Keiko,Mabel Pemberton,Partial Highlights,150.00,completed,\nA-1196,2026-03-18,16:30,120,Dana,Pia Mott,Full Highlights,190.00,completed,50.00\nA-1197,2026-03-19,10:30,105,Keiko,Dot Dunmore,Partial Highlights,150.00,completed,50.00\nA-1918,2026-03-19,11:00,30,Luz,Ivo Delacroix,Gloss,55.00,cancelled,\nA-1200,2026-03-19,15:30,90,Keiko,Tessa Marsh,Color Retouch,115.00,completed,\nA-1203,2026-03-21,9:00,50,Dana,Theo Haas,\"Wash, Cut & Finish\",72.00,completed,\nA-1206,2026-03-21,9:30,30,Keiko,June Okafor,Men's Cut,38.00,completed,\nA-1844,2026-03-23,13:30,90,Luz,Anya Oyelaran,Color Retouch,115.00,no-show,\nA-1208,2026-03-24,9:30,120,Luz,Marcus Nakamura,Full Highlights,190.00,completed,50.00\nA-1210,2026-03-25,10:30,20,Luz,Stu Delacroix,Kids Cut,28.00,completed,\nA-1809,2026-03-25,10:30,45,Dana,Ivo Ash,Cut & Finish,68.00,completed,\nA-1810,2026-03-25,11:30,30,Dana,Ivo Ash,Gloss,55.00,completed,\nA-9002,2026-03-12,noon,30,Keiko,Sal Overbrook,Blowout,45.00,completed,\nA-1212,2026-03-27,15:00,105,Dana,Nadia Delacroix,Partial Highlights,150.00,completed,50.00\nA-1920,2026-03-27,9:30,30,Keiko,Nadia Nakamura,Gloss,55.00,cancelled,\nA-1216,2026-03-28,11:30,30,Dana,Marcus Nakamura,Men's Cut,38.00,completed,\nA-1213,2026-03-28,13:30,30,Dana,Nadia Marsh,Men's Cut,38.00,completed,\nA-1219,2026-03-28,14:30,150,Keiko,Hank Winterbourne,Balayage & Gloss,245.00,completed,50.00\nA-1217,2026-03-28,15:00,90,Dana,Roscoe Lindqvist,Color Retouch,115.00,completed,\nA-1771,2026-03-31,13:00,20,Luz,Kofi Vega,Deep Condition,35.00,completed,\nA-1846,2026-03-31,13:30,120,Keiko,Gideon Haas,Full Highlights,190.00,no-show,\nA-1222,2026-03-31,9:30,30,Luz,Ezra Huang,Gloss,55.00,completed,\nA-1223,2026-04-01,14:00,180,Dana,Felix Barlow,Keratin Smoothing,260.00,completed,50.00\nA-1225,2026-04-02,14:30,60,Luz,Val Vega,Updo,85.00,completed,\nA-1227,2026-04-03,11:30,30,Luz,Stu Reyes,Blowout,45.00,completed,\nA-1229,2026-04-04,10:30,180,Luz,Bree Soto,Keratin Smoothing,260.00,completed,50.00\nA-1231,2026-04-04,10:30,180,Dana,Celeste Quist,Keratin Smoothing,260.00,completed,\nA-1230,2026-04-04,14:00,45,Dana,Kofi Vega,Cut & Finish,68.00,completed,\nA-1234,2026-04-04,16:30,45,Keiko,Celeste Finch,Cut & Finish,68.00,completed,\nA-1922,2026-04-04,17:00,90,Luz,Ezra Huang,Color Retouch,115.00,cancelled,\nA-1237,2026-04-07,11:00,150,Luz,Val Finch,Balayage & Gloss,245.00,completed,50.00\nA-1241,2026-04-08,16:30,20,Dana,Dot Soto,Deep Condition,35.00,completed,\nA-1239,2026-04-08,17:00,90,Keiko,Roscoe Lindqvist,Color Retouch,115.00,completed,\nA-1849,2026-04-08,9:00,90,Dana,Bree Soto,Color Retouch,115.00,no-show,\nA-1243,2026-04-09,13:00,150,Keiko,Celeste Quist,Balayage & Gloss,245.00,completed,50.00\nA-1242,2026-04-09,9:30,105,Keiko,Caleb Lindqvist,Partial Highlights,150.00,completed,50.00\nA-1246,2026-04-10,11:00,50,Keiko,Ivo Delacroix,\"Wash, Cut & Finish\",72.00,completed,\nA-1249,2026-04-11,11:00,150,Dana,Stu Delacroix,Balayage & Gloss,245.00,completed,50.00\nA-1250,2026-04-11,13:00,150,Keiko,Lena Vega,Balayage & Gloss,245.00,completed,\nA-1740,2026-04-11,17:00,90,Dana,Pia Reyes,Color Retouch,115.00,completed,\nA-1253,2026-04-13,10:30,30,Keiko,Marisol Quist,Men's Cut,38.00,completed,\nA-1252,2026-04-13,14:00,20,Keiko,Gideon Lindqvist,Deep Condition,35.00,completed,\nA-1923,2026-04-13,14:30,60,Luz,Val Castellano,Updo,85.00,cancelled,50.00\nA-1774,2026-04-14,11:30,60,Keiko,Nadia Delacroix,Updo,85.00,completed,\nA-1256,2026-04-14,12:30,30,Luz,Theo Okafor,Blowout,45.00,completed,\nA-1258,2026-04-14,13:30,30,Dana,Omar Vega,Blowout,45.00,completed,\nA-1749,2026-04-15,10:30,30,Dana,Noel Winterbourne,Blowout,45.00,completed,\nA-1260,2026-04-15,14:30,105,Luz,Kofi Iverson,Partial Highlights,150.00,completed,50.00\nA-1851,2026-04-16,14:30,60,Keiko,Sofia Iverson,Updo,85.00,no-show,\nA-1262,2026-04-17,11:30,60,Luz,Kofi Haas,Updo,85.00,completed,\nA-1264,2026-04-17,14:30,50,Dana,Sofia Finch,\"Wash, Cut & Finish\",72.00,completed,\nA-1266,2026-04-18,13:00,30,Keiko,Ruth Barlow,Gloss,55.00,completed,\nA-1271,2026-04-18,14:00,30,Keiko,Ezra Soto,Gloss,55.00,completed,\nA-1268,2026-04-18,15:00,105,Luz,Roscoe Dunmore,Partial Highlights,150.00,completed,\nA-1924,2026-04-21,11:30,90,Dana,Nadia Delacroix,Color Retouch,115.00,cancelled,\nA-1274,2026-04-23,10:30,20,Dana,Walt Soto,Kids Cut,28.00,completed,\nA-1852,2026-04-24,16:30,105,Dana,Desmond Whitlock,Partial Highlights,150.00,no-show,\nA-1981,2026-04-25,10:00,90,Luz,Hank Winterbourne,Color Retouch,115.00,completed,\nA-1984,2026-04-25,11:00,45,Luz,Roscoe Haas,Cut & Finish,68.00,completed,\nA-1280,2026-04-25,17:00,180,Luz,Ivo Bright,Keratin Smoothing,260.00,completed,50.00\nA-1277,2026-04-25,9:00,50,Luz,Desmond Huang,\"Wash, Cut & Finish\",72.00,completed,\nA-1777,2026-04-28,11:30,30,Dana,Anya Oyelaran,Gloss,55.00,completed,\nA-1927,2026-04-29,11:00,120,Luz,Roscoe Barlow,Full Highlights,190.00,cancelled,\nA-1283,2026-04-29,9:30,20,Dana,Greta Quist,Kids Cut,28.00,completed,\nA-1285,2026-04-30,10:30,30,Dana,Roscoe Okafor,Blowout,45.00,completed,\nA-1286,2026-04-30,10:30,20,Luz,Caleb Haas,Kids Cut,28.00,completed,\nA-1289,2026-05-01,9:00,30,Dana,Kofi Haas,Gloss,55.00,completed,\nA-1291,2026-05-02,10:30,30,Keiko,Gideon Winterbourne,Men's Cut,38.00,completed,\nA-1855,2026-05-02,12:30,45,Dana,Nadia Delacroix,Cut & Finish,68.00,late-cancel,\nA-1294,2026-05-02,15:30,90,Keiko,June Okafor,Color Retouch,115.00,completed,\nA-1290,2026-05-02,9:00,15,Keiko,Kofi Vega,Brow Wax,18.00,completed,\nA-1297,2026-05-05,12:30,20,Dana,Greta Pemberton,Kids Cut,28.00,completed,\nA-1299,2026-05-05,13:30,180,Keiko,Pia Iverson,Keratin Smoothing,260.00,completed,50.00\nA-1302,2026-05-07,10:30,180,Dana,Caleb Mott,Keratin Smoothing,260.00,completed,50.00\nA-1930,2026-05-07,9:00,45,Luz,June Pemberton,Cut & Finish,68.00,cancelled,\nA-1305,2026-05-08,13:30,50,Dana,Stu Whitlock,\"Wash, Cut & Finish\",72.00,completed,\nA-1311,2026-05-09,11:00,30,Luz,Bree Finch,Gloss,55.00,completed,\nA-1314,2026-05-09,13:30,60,Keiko,Sofia Delacroix,Updo,85.00,completed,\nA-1308,2026-05-09,17:00,20,Keiko,Mabel Huang,Kids Cut,28.00,completed,\nA-1813,2026-05-11,11:30,30,Dana,Noel Winterbourne,Gloss,55.00,completed,\nA-1856,2026-05-11,17:00,90,Luz,Nadia Soto,Color Retouch,115.00,late-cancel,\nA-1812,2026-05-11,9:00,45,Dana,Noel Winterbourne,Cut & Finish,68.00,completed,\nA-1316,2026-05-12,13:30,150,Keiko,Walt Quist,Balayage & Gloss,245.00,completed,50.00\nA-1780,2026-05-12,14:30,20,Dana,Celeste Marsh,Kids Cut,28.00,completed,\nA-1319,2026-05-13,15:30,20,Dana,Val Vega,Deep Condition,35.00,completed,\nA-1322,2026-05-15,15:00,60,Dana,Omar Okafor,Updo,85.00,completed,\nA-1321,2026-05-15,16:00,15,Keiko,Kofi Haas,Brow Wax,18.00,completed,\nA-1931,2026-05-15,16:00,90,Dana,Val Oyelaran,Color Retouch,115.00,cancelled,\nA-1326,2026-05-16,11:30,60,Luz,Sofia Whitlock,Updo,85.00,completed,\nA-1325,2026-05-16,16:00,30,Keiko,Pia Reyes,Blowout,45.00,completed,\nA-1857,2026-05-19,11:00,30,Keiko,Marisol Quist,Blowout,45.00,late-cancel,\nA-1331,2026-05-19,11:30,120,Luz,Nadia Marsh,Full Highlights,190.00,completed,50.00\nA-1329,2026-05-19,14:30,180,Dana,Anya Quist,Keratin Smoothing,260.00,completed,\nA-1333,2026-05-20,13:30,105,Dana,Ruth Barlow,Partial Highlights,150.00,completed,50.00\nA-1335,2026-05-23,11:00,15,Dana,Ruth Oyelaran,Brow Wax,18.00,completed,\nA-1336,2026-05-23,13:30,180,Keiko,Mabel Pemberton,Keratin Smoothing,260.00,completed,50.00\nA-1934,2026-05-23,16:30,120,Keiko,Pia Iverson,Full Highlights,190.00,cancelled,\nA-1338,2026-05-25,14:00,150,Luz,Desmond Huang,Balayage & Gloss,245.00,completed,50.00\nA-1337,2026-05-25,9:30,150,Dana,June Pemberton,Balayage & Gloss,245.00,completed,50.00\nA-1339,2026-05-26,10:00,15,Luz,Nadia Soto,Brow Wax,18.00,completed,\nA-1340,2026-05-26,16:00,105,Keiko,Harriet Haas,Partial Highlights,150.00,completed,\nA-1782,2026-05-26,9:00,105,Keiko,Marisol Reyes,Partial Highlights,150.00,completed,\nA-9003,2026-05-07,9:30,45,Luz,Fern Addle,Cut & Finish,68.00,maybe,\nA-1341,2026-05-27,15:30,30,Keiko,Anya Oyelaran,Men's Cut,38.00,completed,\nA-1860,2026-05-27,16:00,120,Dana,Marisol Whitlock,Full Highlights,190.00,late-cancel,\nA-1343,2026-05-30,10:30,45,Luz,Sofia Iverson,Cut & Finish,68.00,completed,\nA-1346,2026-05-30,9:00,90,Keiko,Roscoe Dunmore,Color Retouch,115.00,completed,\nA-1935,2026-06-01,10:00,60,Luz,Harriet Bright,Updo,85.00,cancelled,\nA-1348,2026-06-01,11:30,30,Dana,Hank Winterbourne,Blowout,45.00,completed,\nA-1351,2026-06-02,14:30,60,Dana,Anya Oyelaran,Updo,85.00,completed,\nA-1349,2026-06-02,9:30,105,Luz,Imani Pemberton,Partial Highlights,150.00,completed,\nA-1354,2026-06-03,11:00,20,Luz,Sofia Whitlock,Deep Condition,35.00,completed,\nA-1826,2026-06-03,11:30,150,Luz,Caleb Marsh,Balayage & Gloss,245.00,completed,50.00\nA-1357,2026-06-03,15:30,50,Luz,Nadia Delacroix,\"Wash, Cut & Finish\",72.00,completed,\nA-1358,2026-06-04,11:00,120,Dana,Roscoe Haas,Full Highlights,190.00,completed,50.00\nA-1861,2026-06-04,15:30,180,Dana,Greta Pemberton,Keratin Smoothing,260.00,no-show,50.00\nA-1361,2026-06-05,14:30,105,Dana,Marisol Iverson,Partial Highlights,150.00,completed,50.00\nA-1363,2026-06-06,10:30,20,Luz,Ruth Soto,Deep Condition,35.00,completed,\nA-1741,2026-06-06,10:30,60,Dana,Pia Delacroix,Updo,85.00,completed,\nA-1365,2026-06-06,13:00,150,Dana,Roscoe Barlow,Balayage & Gloss,245.00,completed,50.00\nA-1366,2026-06-08,17:00,30,Dana,Walt Oyelaran,Men's Cut,38.00,completed,\nA-1937,2026-06-09,10:00,120,Keiko,Greta Quist,Full Highlights,190.00,cancelled,\nA-1368,2026-06-09,14:00,90,Keiko,Sofia Whitlock,Color Retouch,115.00,completed,\nA-1784,2026-06-09,16:30,45,Keiko,Yara Oyelaran,Cut & Finish,68.00,completed,\nA-1370,2026-06-10,10:30,30,Luz,Ezra Huang,Gloss,55.00,completed,\nA-1372,2026-06-10,16:00,20,Dana,Yara Ash,Kids Cut,28.00,completed,\nA-1863,2026-06-12,14:30,30,Keiko,Ivo Delacroix,Men's Cut,38.00,no-show,\nA-1863,2026-06-12,14:30,30,Keiko,Ivo Delacroix,Men's Cut,38.00,no-show,\nA-1373,2026-06-13,12:30,50,Dana,Priya Marsh,\"Wash, Cut & Finish\",72.00,completed,\nA-1375,2026-06-13,15:30,60,Luz,Ruth Lindqvist,Updo,85.00,completed,\nA-1376,2026-06-16,10:30,20,Keiko,Caleb Haas,Deep Condition,35.00,completed,\nA-1377,2026-06-16,11:30,50,Keiko,Stu Vega,\"Wash, Cut & Finish\",72.00,completed,\nA-1940,2026-06-17,15:30,20,Dana,Celeste Castellano,Deep Condition,35.00,cancelled,\nA-1379,2026-06-18,12:30,120,Luz,Dot Dunmore,Full Highlights,190.00,completed,50.00\nA-1382,2026-06-18,15:00,20,Luz,Mabel Huang,Deep Condition,35.00,completed,\nA-1384,2026-06-19,16:30,30,Dana,Ivo Ash,Blowout,45.00,completed,\nA-1388,2026-06-20,14:00,20,Dana,Anya Dunmore,Kids Cut,28.00,completed,\nA-1865,2026-06-20,15:30,105,Dana,Val Bright,Partial Highlights,150.00,no-show,\nA-1387,2026-06-20,17:00,30,Keiko,Marisol Grover,Men's Cut,38.00,completed,\nA-1785,2026-06-23,15:00,30,Luz,Nadia Bright,Men's Cut,38.00,completed,\nA-1389,2026-06-23,15:30,150,Dana,Desmond Whitlock,Balayage & Gloss,245.00,completed,\nA-1390,2026-06-23,15:30,60,Keiko,Caleb Marsh,Updo,85.00,completed,\nA-1393,2026-06-24,12:30,20,Dana,Omar Quist,Deep Condition,35.00,completed,\nA-1396,2026-06-24,13:00,50,Keiko,Celeste Quist,\"Wash, Cut & Finish\",72.00,completed,\nA-1941,2026-06-25,15:00,90,Dana,Val Haas,Color Retouch,115.00,cancelled,\nA-1398,2026-06-26,10:30,15,Keiko,Stu Mott,Brow Wax,18.00,completed,\nA-1399,2026-06-26,10:30,45,Luz,Caleb Lindqvist,Cut & Finish,68.00,completed,\nA-1816,2026-06-26,11:30,45,Dana,Nadia Bright,Cut & Finish,68.00,completed,\nA-1817,2026-06-26,14:00,30,Dana,Nadia Bright,Gloss,55.00,completed,\nA-1751,2026-06-26,14:30,30,Luz,Nadia Delacroix,Men's Cut,38.00,completed,\nA-1403,2026-06-27,11:00,30,Luz,Nadia Soto,Gloss,55.00,completed,\nA-1401,2026-06-27,9:00,120,Luz,Imani Pemberton,Full Highlights,190.00,completed,50.00\nA-1867,2026-06-29,12:30,30,Keiko,Walt Soto,Gloss,55.00,no-show,\nA-1409,2026-06-30,14:30,30,Luz,Desmond Huang,Blowout,45.00,completed,\nA-1406,2026-06-30,9:30,105,Dana,Roscoe Dunmore,Partial Highlights,150.00,completed,50.00\nA-1414,2026-07-02,10:30,15,Keiko,Hank Finch,Brow Wax,18.00,completed,\nA-1411,2026-07-02,11:00,45,Dana,Desmond Whitlock,Cut & Finish,68.00,completed,\nA-1942,2026-07-03,12:30,105,Luz,Stu Whitlock,Partial Highlights,150.00,cancelled,\nA-1419,2026-07-04,11:30,120,Luz,Gideon Winterbourne,Full Highlights,190.00,completed,50.00\nA-1418,2026-07-04,16:00,50,Dana,Val Finch,\"Wash, Cut & Finish\",72.00,completed,\nA-1415,2026-07-04,9:00,30,Dana,Sofia Finch,Men's Cut,38.00,completed,\nA-1422,2026-07-06,11:30,15,Luz,Yara Haas,Brow Wax,18.00,completed,\nA-1424,2026-07-07,10:30,20,Keiko,Val Castellano,Kids Cut,28.00,completed,\nA-1870,2026-07-07,13:30,120,Keiko,Marisol Oyelaran,Full Highlights,190.00,no-show,\nA-1423,2026-07-07,15:30,30,Luz,Ruth Lindqvist,Gloss,55.00,completed,\nA-1787,2026-07-07,9:00,90,Keiko,Celeste Finch,Color Retouch,115.00,completed,\nA-1425,2026-07-09,15:30,15,Keiko,Tessa Marsh,Brow Wax,18.00,completed,\nA-1426,2026-07-09,17:00,30,Dana,Sofia Whitlock,Gloss,55.00,completed,\nA-1431,2026-07-11,10:00,50,Dana,Lena Nakamura,\"Wash, Cut & Finish\",72.00,completed,\nA-1943,2026-07-11,13:30,45,Dana,Ruth Barlow,Cut & Finish,68.00,cancelled,\nA-1433,2026-07-11,14:00,45,Luz,Nadia Nakamura,Cut & Finish,68.00,completed,\nA-1429,2026-07-11,9:00,30,Keiko,Val Grover,Men's Cut,38.00,completed,\nA-1434,2026-07-13,9:00,60,Dana,Val Haas,Updo,85.00,completed,\nA-1436,2026-07-14,16:30,105,Luz,Dot Soto,Partial Highlights,150.00,completed,\nA-1873,2026-07-15,13:00,105,Dana,Roscoe Dunmore,Partial Highlights,150.00,late-cancel,\nA-1438,2026-07-17,14:00,150,Dana,Sofia Barlow,Balayage & Gloss,245.00,completed,50.00\nA-1440,2026-07-17,16:30,20,Dana,Harriet Haas,Kids Cut,28.00,completed,\nA-1443,2026-07-18,13:30,30,Luz,Nadia Nakamura,Men's Cut,38.00,completed,\nA-1445,2026-07-18,14:30,50,Luz,Kofi Castellano,\"Wash, Cut & Finish\",72.00,completed,\nA-1448,2026-07-18,17:00,20,Luz,Marcus Nakamura,Kids Cut,28.00,completed,\nA-1946,2026-07-20,10:30,105,Keiko,Sofia Iverson,Partial Highlights,150.00,cancelled,\nA-1451,2026-07-20,12:30,20,Keiko,Kofi Oyelaran,Deep Condition,35.00,completed,\nA-1789,2026-07-21,12:30,150,Luz,Ruth Lindqvist,Balayage & Gloss,245.00,completed,\nA-1455,2026-07-21,15:00,180,Luz,Sofia Delacroix,Keratin Smoothing,260.00,completed,50.00\nA-1453,2026-07-21,9:30,180,Luz,June Castellano,Keratin Smoothing,260.00,completed,\nA-1456,2026-07-22,12:30,30,Luz,Hank Winterbourne,Blowout,45.00,completed,\nA-1457,2026-07-23,15:00,30,Keiko,Noel Barlow,Gloss,55.00,completed,\nA-1875,2026-07-23,15:30,20,Keiko,Sofia Whitlock,Kids Cut,28.00,late-cancel,\nA-1460,2026-07-23,17:00,20,Dana,Pia Mott,Deep Condition,35.00,completed,\nA-1464,2026-07-25,10:30,30,Dana,Roscoe Haas,Men's Cut,38.00,completed,\nA-1462,2026-07-25,11:30,20,Luz,Caleb Haas,Deep Condition,35.00,completed,\nA-1949,2026-07-28,13:00,150,Dana,Marisol Oyelaran,Balayage & Gloss,245.00,cancelled,\nA-9004,2026-08-19,15:00,30,Dana,Gil Pennywort,Gloss,55.00,completed,80.00\nA-1467,2026-07-29,13:30,30,Keiko,Theo Okafor,Gloss,55.00,completed,\nA-1469,2026-07-30,10:30,30,Dana,Sofia Barlow,Men's Cut,38.00,completed,\nA-1471,2026-07-30,14:30,45,Luz,Sofia Okafor,Cut & Finish,68.00,completed,\nA-1878,2026-07-31,14:00,45,Dana,Anya Mott,Cut & Finish,68.00,late-cancel,\nA-1472,2026-08-01,13:00,90,Keiko,June Okafor,Color Retouch,115.00,completed,\nA-1474,2026-08-01,16:00,15,Luz,Roscoe Haas,Brow Wax,18.00,completed,\nA-1475,2026-08-01,9:30,120,Keiko,Nadia Iverson,Full Highlights,190.00,completed,50.00\nA-1478,2026-08-03,15:30,15,Luz,Tessa Reyes,Brow Wax,18.00,completed,\nA-1481,2026-08-04,15:30,90,Dana,Caleb Lindqvist,Color Retouch,115.00,completed,\nA-1791,2026-08-04,16:30,30,Luz,Roscoe Barlow,Blowout,45.00,completed,\nA-1484,2026-08-05,11:00,90,Luz,Theo Bright,Color Retouch,115.00,completed,\nA-1485,2026-08-05,11:00,50,Dana,Nadia Marsh,\"Wash, Cut & Finish\",72.00,completed,\nA-1950,2026-08-05,12:30,105,Luz,Stu Vega,Partial Highlights,150.00,cancelled,\nA-1486,2026-08-06,17:00,150,Dana,Bree Barlow,Balayage & Gloss,245.00,completed,50.00\nA-1489,2026-08-06,9:00,50,Luz,Lena Haas,\"Wash, Cut & Finish\",72.00,completed,\nA-1490,2026-08-08,13:00,15,Keiko,Anya Quist,Brow Wax,18.00,completed,\nA-1881,2026-08-08,17:00,60,Dana,Sofia Iverson,Updo,85.00,late-cancel,\nA-1736,2026-08-08,9:30,150,Keiko,Marisol Vega,Balayage & Gloss,245.00,completed,\nA-1492,2026-08-11,10:30,30,Dana,Lena Vega,Blowout,45.00,completed,\nA-1821,2026-08-12,13:00,30,Dana,Roscoe Dunmore,Gloss,55.00,completed,\nA-1820,2026-08-12,14:00,45,Dana,Roscoe Dunmore,Cut & Finish,68.00,completed,\nA-1494,2026-08-12,15:00,45,Keiko,Omar Quist,Cut & Finish,68.00,completed,\nA-1496,2026-08-13,15:30,30,Dana,Noel Iverson,Men's Cut,38.00,completed,\nA-1953,2026-08-13,16:00,150,Dana,Imani Huang,Balayage & Gloss,245.00,cancelled,\nA-1504,2026-08-15,12:30,30,Luz,Stu Reyes,Gloss,55.00,completed,\nA-1499,2026-08-15,15:30,180,Dana,Ivo Iverson,Keratin Smoothing,260.00,completed,\nA-1501,2026-08-15,17:00,120,Luz,Dot Soto,Full Highlights,190.00,completed,\nA-1884,2026-08-17,16:00,105,Luz,Nadia Delacroix,Partial Highlights,150.00,no-show,50.00\nA-1794,2026-08-18,14:00,20,Keiko,Ivo Iverson,Deep Condition,35.00,completed,\nA-1506,2026-08-18,15:00,30,Luz,Marisol Reyes,Gloss,55.00,completed,\nA-1507,2026-08-18,9:00,45,Keiko,Noel Winterbourne,Cut & Finish,68.00,completed,\nA-1510,2026-08-19,13:00,20,Luz,Val Finch,Deep Condition,35.00,completed,\nA-1512,2026-08-19,16:30,15,Keiko,Yara Oyelaran,Brow Wax,18.00,completed,\nA-1955,2026-08-21,16:00,20,Keiko,Ivo Haas,Deep Condition,35.00,cancelled,\nA-1513,2026-08-22,13:00,90,Keiko,Val Vega,Color Retouch,115.00,completed,\nA-1516,2026-08-22,16:00,20,Keiko,Walt Quist,Deep Condition,35.00,completed,\nA-1518,2026-08-22,17:00,105,Luz,Sofia Barlow,Partial Highlights,150.00,completed,50.00\nA-1521,2026-08-24,13:00,150,Keiko,Desmond Whitlock,Balayage & Gloss,245.00,completed,50.00\nA-1524,2026-08-24,9:00,15,Dana,Anya Mott,Brow Wax,18.00,completed,\nA-1827,2026-08-24,9:00,120,Keiko,Nadia Nakamura,Full Highlights,190.00,completed,50.00\nA-1986,2026-08-25,10:00,90,Luz,Lena Oyelaran,Color Retouch,115.00,completed,\nA-1989,2026-08-25,11:00,45,Luz,Greta Pemberton,Cut & Finish,68.00,completed,\nA-1886,2026-08-25,9:00,30,Luz,Ezra Huang,Blowout,45.00,no-show,\nA-1526,2026-08-26,17:00,15,Keiko,June Pemberton,Brow Wax,18.00,completed,\nA-1532,2026-08-27,13:00,60,Luz,Stu Vega,Updo,85.00,completed,\nA-1754,2026-08-27,13:30,105,Dana,Pia Mott,Partial Highlights,150.00,completed,\nA-1529,2026-08-27,16:00,150,Luz,Roscoe Haas,Balayage & Gloss,245.00,completed,50.00\nA-1534,2026-08-28,10:30,120,Dana,Omar Quist,Full Highlights,190.00,completed,50.00\nA-1533,2026-08-28,9:00,20,Dana,Gideon Mott,Kids Cut,28.00,completed,\nA-1537,2026-08-29,11:00,30,Keiko,Sofia Okafor,Blowout,45.00,completed,\nA-1538,2026-08-29,14:00,90,Dana,Omar Vega,Color Retouch,115.00,completed,\nA-1957,2026-08-29,9:30,30,Dana,Dot Soto,Men's Cut,38.00,cancelled,\nA-1539,2026-08-31,14:00,30,Keiko,Desmond Huang,Men's Cut,38.00,completed,\nA-1542,2026-08-31,9:00,105,Luz,Imani Castellano,Partial Highlights,150.00,completed,50.00\nA-1796,2026-09-01,14:30,60,Dana,Roscoe Lindqvist,Updo,85.00,completed,\nA-1887,2026-09-02,13:30,30,Keiko,Celeste Finch,Blowout,45.00,no-show,\nA-1544,2026-09-02,15:00,20,Dana,Roscoe Okafor,Kids Cut,28.00,completed,\nA-1543,2026-09-02,16:00,60,Keiko,Anya Oyelaran,Updo,85.00,completed,\nA-1548,2026-09-05,10:30,15,Keiko,Harriet Haas,Brow Wax,18.00,completed,\nA-1547,2026-09-05,11:00,30,Luz,Sofia Barlow,Blowout,45.00,completed,\nA-1546,2026-09-05,15:00,90,Luz,Pia Haas,Color Retouch,115.00,completed,\nA-1551,2026-09-05,17:00,20,Dana,Nadia Marsh,Kids Cut,28.00,completed,\nA-1554,2026-09-07,10:30,30,Dana,Marisol Oyelaran,Blowout,45.00,completed,\nA-1960,2026-09-07,13:00,60,Keiko,Lena Haas,Updo,85.00,cancelled,50.00\nA-1555,2026-09-09,10:00,60,Luz,Yara Haas,Updo,85.00,completed,\nA-1556,2026-09-09,9:00,30,Keiko,Anya Quist,Men's Cut,38.00,completed,\nA-1558,2026-09-10,10:30,20,Dana,Imani Finch,Kids Cut,28.00,completed,\nA-1890,2026-09-10,15:30,150,Keiko,Val Grover,Balayage & Gloss,245.00,no-show,50.00\nA-1562,2026-09-12,13:30,20,Dana,Dot Dunmore,Kids Cut,28.00,completed,\nA-1559,2026-09-12,14:30,90,Dana,Theo Okafor,Color Retouch,115.00,completed,\nA-1560,2026-09-12,14:30,50,Luz,Anya Dunmore,\"Wash, Cut & Finish\",72.00,completed,\nA-1797,2026-09-15,14:30,30,Dana,Roscoe Haas,Gloss,55.00,completed,\nA-1961,2026-09-15,14:30,30,Luz,Theo Bright,Blowout,45.00,cancelled,\nA-1564,2026-09-16,14:00,45,Luz,Marisol Iverson,Cut & Finish,68.00,completed,\nA-1565,2026-09-16,16:30,30,Dana,Sofia Whitlock,Blowout,45.00,completed,\nA-1567,2026-09-17,9:00,45,Dana,Ivo Ash,Cut & Finish,68.00,completed,\nA-1569,2026-09-18,10:00,30,Luz,June Okafor,Gloss,55.00,completed,\nA-1570,2026-09-18,15:00,20,Luz,Kofi Castellano,Deep Condition,35.00,completed,\nA-1891,2026-09-18,15:30,60,Luz,Sofia Iverson,Updo,85.00,no-show,\nA-1575,2026-09-19,12:30,50,Dana,Bree Ash,\"Wash, Cut & Finish\",72.00,completed,\nA-1573,2026-09-19,16:00,20,Dana,Ivo Bright,Deep Condition,35.00,completed,\nA-1578,2026-09-21,11:30,180,Dana,Noel Grover,Keratin Smoothing,260.00,completed,\nA-1582,2026-09-22,10:30,30,Keiko,Nadia Nakamura,Blowout,45.00,completed,\nA-1580,2026-09-22,9:00,30,Luz,Kofi Haas,Blowout,45.00,completed,\nA-1964,2026-09-23,11:30,30,Keiko,Marisol Oyelaran,Men's Cut,38.00,cancelled,\nA-1583,2026-09-25,10:30,180,Dana,Stu Reyes,Keratin Smoothing,260.00,completed,\nA-1586,2026-09-25,9:00,20,Keiko,Pia Iverson,Kids Cut,28.00,completed,\nA-1893,2026-09-26,10:30,90,Luz,Ezra Huang,Color Retouch,115.00,late-cancel,\nA-1588,2026-09-26,11:30,180,Dana,Jun Quist,Keratin Smoothing,260.00,completed,50.00\nA-1591,2026-09-26,12:30,30,Keiko,Pia Mott,Gloss,55.00,completed,\nA-1593,2026-09-26,15:00,15,Luz,Noel Barlow,Brow Wax,18.00,completed,\nA-1743,2026-09-26,16:00,120,Luz,Ruth Lindqvist,Full Highlights,190.00,completed,\nA-1823,2026-09-28,10:00,30,Dana,Pia Mott,Gloss,55.00,completed,\nA-1597,2026-09-28,14:30,50,Dana,Ivo Bright,\"Wash, Cut & Finish\",72.00,completed,\nA-1594,2026-09-28,17:00,30,Dana,Theo Haas,Blowout,45.00,completed,\nA-1822,2026-09-28,9:00,45,Dana,Pia Mott,Cut & Finish,68.00,completed,\nA-1800,2026-09-29,11:00,20,Dana,Caleb Haas,Kids Cut,28.00,completed,\nA-1600,2026-09-29,14:30,30,Keiko,June Winterbourne,Blowout,45.00,completed,\nA-1598,2026-09-29,9:30,30,Luz,Pia Iverson,Gloss,55.00,completed,\nA-1966,2026-10-01,11:30,20,Luz,Nadia Nakamura,Kids Cut,28.00,cancelled,\nA-1601,2026-10-02,11:30,105,Keiko,Bree Ash,Partial Highlights,150.00,completed,50.00\nA-1603,2026-10-03,10:00,20,Keiko,Nadia Marsh,Deep Condition,35.00,completed,\nA-1605,2026-10-03,15:30,30,Dana,Marisol Soto,Blowout,45.00,completed,\nA-1602,2026-10-03,17:00,30,Keiko,Lena Vega,Blowout,45.00,completed,\nA-1608,2026-10-05,14:30,30,Dana,Priya Marsh,Gloss,55.00,completed,\nA-1896,2026-10-05,15:00,150,Dana,Anya Dunmore,Balayage & Gloss,245.00,late-cancel,50.00\nA-1611,2026-10-05,9:30,20,Dana,Bree Ash,Deep Condition,35.00,completed,\nA-1614,2026-10-06,17:00,30,Luz,Stu Vega,Gloss,55.00,completed,\nA-1615,2026-10-06,9:30,90,Luz,Gideon Haas,Color Retouch,115.00,completed,\nA-1619,2026-10-09,10:00,30,Keiko,Nadia Iverson,Blowout,45.00,completed,\nA-1969,2026-10-09,11:00,90,Luz,Walt Lindqvist,Color Retouch,115.00,cancelled,\nA-1616,2026-10-09,14:30,30,Luz,Roscoe Dunmore,Gloss,55.00,completed,\nA-1624,2026-10-10,11:30,30,Dana,Omar Huang,Gloss,55.00,completed,\nA-1621,2026-10-10,9:30,45,Keiko,Yara Haas,Cut & Finish,68.00,completed,\nA-1626,2026-10-10,9:30,20,Luz,Ruth Oyelaran,Deep Condition,35.00,completed,\nA-1629,2026-10-12,10:30,180,Dana,Paloma Dunmore,Keratin Smoothing,260.00,completed,50.00\nA-1632,2026-10-12,13:00,90,Keiko,Kofi Vega,Color Retouch,115.00,completed,\nA-1802,2026-10-13,10:00,105,Luz,Ruth Soto,Partial Highlights,150.00,completed,\nA-1899,2026-10-13,12:30,150,Keiko,Val Vega,Balayage & Gloss,245.00,late-cancel,\nA-1634,2026-10-13,14:30,45,Dana,June Vega,Cut & Finish,68.00,completed,\nA-1756,2026-10-14,9:00,45,Luz,Anya Oyelaran,Cut & Finish,68.00,completed,\nA-1637,2026-10-14,9:30,30,Dana,Harriet Haas,Blowout,45.00,completed,\nA-1640,2026-10-15,12:30,20,Luz,Ruth Soto,Kids Cut,28.00,completed,\nA-1643,2026-10-17,11:00,30,Keiko,Roscoe Lindqvist,Men's Cut,38.00,completed,\nA-1645,2026-10-17,11:00,50,Dana,Val Castellano,\"Wash, Cut & Finish\",72.00,completed,\nA-1641,2026-10-17,15:30,30,Keiko,Ezra Huang,Blowout,45.00,completed,\nA-1970,2026-10-17,16:00,105,Keiko,Imani Huang,Partial Highlights,150.00,cancelled,\nA-1646,2026-10-17,17:00,30,Luz,Caleb Marsh,Men's Cut,38.00,completed,\nA-1649,2026-10-19,16:30,105,Luz,Marisol Whitlock,Partial Highlights,150.00,completed,\nA-1651,2026-10-19,16:30,120,Keiko,Harriet Bright,Full Highlights,190.00,completed,50.00\nA-1652,2026-10-20,11:30,30,Luz,Anya Oyelaran,Men's Cut,38.00,completed,\nA-1900,2026-10-21,16:00,105,Keiko,Nadia Marsh,Partial Highlights,150.00,late-cancel,\nA-1654,2026-10-22,10:30,30,Dana,Nadia Marsh,Blowout,45.00,completed,\nA-1656,2026-10-22,15:30,180,Keiko,Ruth Soto,Keratin Smoothing,260.00,completed,50.00\nA-1657,2026-10-23,9:30,30,Dana,Marcus Nakamura,Gloss,55.00,completed,\nA-1658,2026-10-24,11:30,30,Keiko,Sofia Okafor,Men's Cut,38.00,completed,\nA-1661,2026-10-24,16:00,120,Dana,June Winterbourne,Full Highlights,190.00,completed,50.00\nA-1744,2026-10-24,17:00,45,Luz,Lena Nakamura,Cut & Finish,68.00,completed,\nA-1972,2026-10-26,12:30,90,Dana,Anya Mott,Color Retouch,115.00,cancelled,\nA-1662,2026-10-26,16:00,180,Luz,Greta Pemberton,Keratin Smoothing,260.00,completed,50.00\nA-1803,2026-10-27,13:30,45,Luz,Theo Haas,Cut & Finish,68.00,completed,\nA-1663,2026-10-27,16:30,90,Dana,Tessa Reyes,Color Retouch,115.00,completed,\nA-1666,2026-10-27,9:00,45,Dana,Roscoe Barlow,Cut & Finish,68.00,completed,\nA-1667,2026-10-28,9:00,20,Dana,Val Grover,Kids Cut,28.00,completed,\nA-1669,2026-10-29,13:00,60,Luz,Marisol Whitlock,Updo,85.00,completed,\nA-1672,2026-10-30,10:30,105,Luz,Gideon Winterbourne,Partial Highlights,150.00,completed,50.00\nA-1674,2026-10-30,14:00,30,Dana,Roscoe Okafor,Blowout,45.00,completed,\nA-1679,2026-10-31,13:00,120,Keiko,Omar Huang,Full Highlights,190.00,completed,\nA-1680,2026-10-31,13:00,45,Dana,Nadia Bright,Cut & Finish,68.00,completed,\nA-1676,2026-10-31,17:00,45,Dana,Priya Marsh,Cut & Finish,68.00,completed,\nA-1683,2026-11-02,12:30,30,Keiko,June Ash,Men's Cut,38.00,completed,\nA-1686,2026-11-02,15:00,30,Dana,June Okafor,Men's Cut,38.00,completed,\nA-1687,2026-11-03,11:00,180,Keiko,Ruth Soto,Keratin Smoothing,260.00,completed,50.00\nA-1975,2026-11-03,14:00,90,Keiko,Sofia Whitlock,Color Retouch,115.00,cancelled,\nA-1689,2026-11-04,11:00,50,Keiko,Paloma Lindqvist,\"Wash, Cut & Finish\",72.00,completed,\nA-1692,2026-11-04,14:30,90,Luz,Hank Haas,Color Retouch,115.00,completed,\nA-1696,2026-11-06,11:30,60,Keiko,Walt Quist,Updo,85.00,completed,\nA-1694,2026-11-06,13:00,180,Luz,Hank Finch,Keratin Smoothing,260.00,completed,50.00\nA-1702,2026-11-07,10:00,30,Keiko,Ivo Ash,Men's Cut,38.00,completed,\nA-1699,2026-11-07,17:00,45,Luz,Gideon Mott,Cut & Finish,68.00,completed,\nA-1705,2026-11-09,13:30,50,Dana,Anya Quist,\"Wash, Cut & Finish\",72.00,completed,\nA-1706,2026-11-10,16:00,30,Keiko,Anya Reyes,Men's Cut,38.00,completed,\nA-1707,2026-11-10,16:30,50,Dana,Sofia Whitlock,\"Wash, Cut & Finish\",72.00,completed,\nA-1708,2026-11-11,10:00,150,Keiko,Walt Lindqvist,Balayage & Gloss,245.00,completed,50.00\nA-1978,2026-11-11,15:00,60,Keiko,Noel Iverson,Updo,85.00,cancelled,\nA-1711,2026-11-12,9:30,60,Keiko,Bree Soto,Updo,85.00,completed,\nA-1717,2026-11-14,13:30,30,Keiko,Desmond Huang,Blowout,45.00,completed,\nA-1714,2026-11-14,14:00,30,Keiko,Roscoe Dunmore,Blowout,45.00,completed,\nA-1720,2026-11-14,14:00,50,Dana,Val Castellano,\"Wash, Cut & Finish\",72.00,completed,\nA-1723,2026-11-17,11:00,150,Keiko,Sofia Barlow,Balayage & Gloss,245.00,completed,50.00\nA-1726,2026-11-18,13:00,20,Luz,Lena Iverson,Kids Cut,28.00,completed,\nA-1724,2026-11-18,16:00,30,Luz,Val Grover,Gloss,55.00,completed,\nA-1728,2026-11-19,14:30,180,Luz,Ivo Ash,Keratin Smoothing,260.00,completed,\nA-1730,2026-11-19,16:00,30,Dana,Ezra Soto,Blowout,45.00,completed,\nA-1732,2026-11-20,16:00,30,Luz,Sofia Finch,Blowout,45.00,completed,\nA-1735,2026-11-21,15:30,45,Luz,Greta Reyes,Cut & Finish,68.00,completed,\nA-1733,2026-11-21,9:00,150,Dana,Bree Barlow,Balayage & Gloss,245.00,completed,50.00\n";
+var SAMPLE_S = "Receipt,Date,Client,Type,Amount\nR-2004,2026-01-03,Walt Oyelaran,service,140.00\nR-2007,2026-01-03,Marisol Reyes,service,68.00\nR-2009,2026-01-03,Marisol Iverson,service,45.00\nR-2011,2026-01-05,Sofia Whitlock,service,195.00\nR-2014,2026-01-06,Noel Delacroix,service,85.00\nR-2984,2026-01-06,Tessa Marsh,service,28.00\nR-2015,2026-01-07,Ruth Barlow,service,38.00\nR-2016,2026-01-08,Stu Delacroix,service,85.00\nR-2017,2026-01-10,Walt Marsh,service,18.00\nR-2021,2026-01-10,Stu Reyes,service,68.00\nR-2024,2026-01-10,Desmond Huang,service,115.00\nR-2028,2026-01-10,Ruth Oyelaran,service,140.00\nR-2029,2026-01-12,Noel Winterbourne,service,85.00\nR-2036,2026-01-13,Anya Haas,service,55.00\nR-2032,2026-01-14,Gideon Mott,service,45.00\nR-2039,2026-01-15,Kofi Castellano,service,115.00\nR-2042,2026-01-15,Noel Barlow,service,35.00\nR-3170,2026-01-15,Sofia Whitlock,retail,29.75\nR-2046,2026-01-16,Felix Mott,service,18.00\nR-2047,2026-01-17,Bree Barlow,service,72.00\nR-2052,2026-01-17,Imani Soto,service,68.00\nR-2056,2026-01-17,Theo Bright,service,45.00\nR-2051,2026-01-19,Ivo Ash,service,195.00\nR-2060,2026-01-20,Val Vega,service,150.00\nR-2063,2026-01-20,Yara Ash,service,28.00\nR-2901,2026-01-20,Ruth Barlow,service,65.00\nR-3081,2026-01-20,Tessa Reyes,retail,24.00\nR-2066,2026-01-21,Celeste Castellano,service,38.00\nR-2068,2026-01-21,Gideon Winterbourne,service,35.00\nR-2985,2026-01-21,Priya Lindqvist,service,55.00\nR-2072,2026-01-22,Pia Mott,service,115.00\nR-2074,2026-01-22,Anya Dunmore,service,28.00\nR-2075,2026-01-24,Yara Haas,service,35.00\nR-2077,2026-01-24,Ivo Delacroix,service,35.00\nR-2080,2026-01-24,Priya Lindqvist,service,100.00\nR-2083,2026-01-25,Anya Mott,service,72.00\nR-2971,2026-01-25,Celeste Castellano,fee,11.25\nR-3109,2026-01-26,Harriet Haas,retail,29.75\nR-2087,2026-01-27,Walt Soto,service,85.00\nR-2088,2026-01-28,Roscoe Lindqvist,service,85.00\nR-2091,2026-01-29,Sofia Barlow,service,140.00\nR-2092,2026-01-30,Anya Oyelaran,service,35.00\nR-3117,2026-01-30,Felix Mott,retail,18.50\nR-2094,2026-01-31,Ruth Barlow,service,38.00\nR-2097,2026-01-31,Pia Iverson,service,140.00\nR-2098,2026-01-31,Omar Quist,service,72.00\nR-3070,2026-01-31,June Winterbourne,retail,29.75\nR-2102,2026-02-02,Kofi Vega,service,85.00\nR-3122,2026-02-02,June Winterbourne,retail,41.00\nR-2905,2026-02-03,Harriet Whitlock,service,35.00\nR-3176,2026-02-03,Ezra Soto,retail,32.00\nR-2106,2026-02-05,June Winterbourne,service,35.00\nR-2107,2026-02-05,Val Grover,service,72.00\nR-2986,2026-02-05,Ruth Lindqvist,service,18.00\nR-2955,2026-02-06,Kofi Oyelaran,service,123.00\nR-9001,2026-04-02,Pat Qualm,service,two hundred\nR-2111,2026-02-07,Ivo Iverson,service,150.00\nR-2116,2026-02-07,Desmond Huang,service,140.00\nR-2117,2026-02-07,Pia Delacroix,service,140.00\nR-2115,2026-02-08,Hank Winterbourne,service,115.00\nR-2118,2026-02-10,Anya Delacroix,service,85.00\nR-2122,2026-02-10,Ruth Soto,service,35.00\nR-2125,2026-02-11,Kofi Castellano,service,68.00\nR-3120,2026-02-11,Harriet Haas,retail,24.00\nR-2126,2026-02-12,Ivo Delacroix,service,115.00\nR-2127,2026-02-14,Lena Iverson,service,140.00\nR-2128,2026-02-15,Walt Quist,service,72.00\nR-2131,2026-02-17,Marisol Soto,service,68.00\nR-2906,2026-02-17,Harriet Bright,service,112.00\nR-2138,2026-02-18,June Ash,service,28.00\nR-2134,2026-02-19,Desmond Whitlock,service,85.00\nR-2142,2026-02-19,Theo Bright,service,190.00\nR-2146,2026-02-19,Harriet Bright,service,245.00\nR-2148,2026-02-20,Caleb Lindqvist,service,210.00\nR-2149,2026-02-20,Sofia Iverson,service,210.00\nR-2988,2026-02-20,Dot Dunmore,service,28.00\nR-2152,2026-02-21,Desmond Huang,service,115.00\nR-2153,2026-02-21,Ivo Iverson,service,35.00\nR-2157,2026-02-21,Kofi Iverson,service,18.00\nR-3156,2026-02-21,Marisol Oyelaran,retail,18.50\nR-2159,2026-02-23,Sofia Finch,service,260.00\nR-2160,2026-02-23,Marcus Nakamura,service,35.00\nR-2162,2026-02-24,Priya Ash,service,35.00\nR-3064,2026-02-24,June Pemberton,retail,24.00\nR-3094,2026-02-24,Imani Castellano,retail,18.50\nR-2165,2026-02-25,Sofia Finch,service,28.00\nR-3068,2026-02-26,Pia Iverson,retail,24.00\nR-2169,2026-02-27,Caleb Lindqvist,service,38.00\nR-2171,2026-02-27,Celeste Quist,service,35.00\nR-2173,2026-02-28,Nadia Iverson,service,18.00\nR-2177,2026-02-28,Pia Iverson,service,35.00\nR-2179,2026-02-28,Paloma Lindqvist,service,195.00\nR-2182,2026-03-02,Lena Oyelaran,service,28.00\nR-2183,2026-03-03,Gideon Lindqvist,service,115.00\nR-2907,2026-03-03,Sofia Nakamura,service,242.00\nR-2187,2026-03-04,Yara Ash,service,55.00\nR-2188,2026-03-06,June Pemberton,service,100.00\nR-2189,2026-03-06,Bree Barlow,service,38.00\nR-2192,2026-03-07,Celeste Castellano,service,18.00\nR-2196,2026-03-07,Imani Huang,service,55.00\nR-2197,2026-03-07,Ezra Soto,service,28.00\nR-2989,2026-03-07,Bree Soto,service,18.00\nR-2200,2026-03-09,Pia Iverson,service,28.00\nR-2204,2026-03-10,Jun Quist,service,18.00\nR-2207,2026-03-10,Val Finch,service,35.00\nR-2208,2026-03-11,Imani Soto,service,115.00\nR-3148,2026-03-11,Roscoe Barlow,retail,29.75\nR-2210,2026-03-12,Roscoe Barlow,service,28.00\nR-2212,2026-03-12,Val Oyelaran,service,45.00\nR-2965,2026-03-13,Sofia Iverson,service,245.00\nR-2214,2026-03-14,Walt Marsh,service,28.00\nR-2217,2026-03-14,Jun Iverson,service,18.00\nR-3192,2026-03-14,Harriet Bright,retail,29.75\nR-2219,2026-03-15,Omar Okafor,service,55.00\nR-2220,2026-03-16,Ezra Huang,service,35.00\nR-3041,2026-03-16,Omar Quist,retail,24.00\nR-2222,2026-03-17,Greta Quist,service,55.00\nR-2223,2026-03-17,Nadia Nakamura,service,28.00\nR-2908,2026-03-17,Imani Soto,service,42.00\nR-2226,2026-03-18,Mabel Pemberton,service,150.00\nR-2230,2026-03-18,Pia Mott,service,140.00\nR-2237,2026-03-19,Tessa Marsh,service,115.00\nR-2234,2026-03-20,Dot Dunmore,service,100.00\nR-2241,2026-03-21,Theo Haas,service,72.00\nR-2245,2026-03-21,June Okafor,service,38.00\nR-3157,2026-03-21,Noel Winterbourne,retail,41.00\nR-3160,2026-03-21,Ruth Oyelaran,retail,32.00\nR-2993,2026-03-23,Pia Delacroix,service,45.00\nR-2247,2026-03-24,Marcus Nakamura,service,140.00\nR-3047,2026-03-24,Caleb Lindqvist,retail,24.00\nR-3174,2026-03-24,Nadia Soto,retail,24.00\nR-2250,2026-03-25,Stu Delacroix,service,28.00\nR-2956,2026-03-25,Ivo Ash,service,123.00\nR-2251,2026-03-27,Nadia Delacroix,service,100.00\nR-2254,2026-03-28,Nadia Marsh,service,38.00\nR-2257,2026-03-28,Marcus Nakamura,service,38.00\nR-2259,2026-03-28,Roscoe Lindqvist,service,115.00\nR-2260,2026-03-28,Hank Winterbourne,service,195.00\nR-2264,2026-03-31,Ezra Huang,service,55.00\nR-2910,2026-03-31,Kofi Vega,service,32.00\nR-2265,2026-04-01,Felix Barlow,service,210.00\nR-2268,2026-04-03,Stu Reyes,service,45.00\nR-2266,2026-04-04,Val Vega,service,85.00\nR-2271,2026-04-04,Bree Soto,service,210.00\nR-2275,2026-04-04,Kofi Vega,service,68.00\nR-2276,2026-04-04,Celeste Quist,service,260.00\nR-2278,2026-04-04,Celeste Finch,service,68.00\nR-2281,2026-04-07,Val Finch,service,195.00\nR-2994,2026-04-07,Tessa Marsh,service,68.00\nR-2282,2026-04-08,Roscoe Lindqvist,service,115.00\nR-2283,2026-04-08,Dot Soto,service,35.00\nR-2285,2026-04-09,Caleb Lindqvist,service,100.00\nR-2289,2026-04-09,Celeste Quist,service,195.00\nR-2975,2026-04-09,Bree Soto,fee,28.75\nR-2293,2026-04-10,Ivo Delacroix,service,72.00\nR-3159,2026-04-10,Felix Mott,retail,41.00\nR-2295,2026-04-11,Stu Delacroix,service,195.00\nR-2296,2026-04-11,Lena Vega,service,245.00\nR-2298,2026-04-13,Gideon Lindqvist,service,35.00\nR-2304,2026-04-14,Theo Okafor,service,45.00\nR-2914,2026-04-14,Nadia Delacroix,service,82.00\nR-2914,2026-04-14,Nadia Delacroix,service,82.00\nR-2301,2026-04-15,Marisol Quist,service,38.00\nR-2305,2026-04-15,Omar Vega,service,45.00\nR-2306,2026-04-15,Kofi Iverson,service,100.00\nR-9002,2026-06-15,Sal Overbrook,membership,40.00\nR-2308,2026-04-17,Kofi Haas,service,85.00\nR-2309,2026-04-17,Sofia Finch,service,72.00\nR-2313,2026-04-18,Ruth Barlow,service,55.00\nR-2317,2026-04-18,Ezra Soto,service,55.00\nR-2315,2026-04-19,Roscoe Dunmore,service,150.00\nR-3060,2026-04-21,Kofi Castellano,retail,24.00\nR-2998,2026-04-22,Gideon Winterbourne,service,38.00\nR-2319,2026-04-23,Walt Soto,service,28.00\nR-2323,2026-04-25,Desmond Huang,service,72.00\nR-3205,2026-04-25,Hank Winterbourne,service,115.00\nR-3208,2026-04-25,Roscoe Haas,service,68.00\nR-2324,2026-04-26,Ivo Bright,service,210.00\nR-2918,2026-04-28,Anya Oyelaran,service,47.00\nR-2326,2026-04-29,Greta Quist,service,28.00\nR-2327,2026-04-30,Roscoe Okafor,service,45.00\nR-3054,2026-04-30,Marisol Quist,retail,24.00\nR-3111,2026-04-30,June Pemberton,retail,41.00\nR-2329,2026-05-01,Caleb Haas,service,28.00\nR-2333,2026-05-01,Kofi Haas,service,55.00\nR-2335,2026-05-02,Kofi Vega,service,18.00\nR-2339,2026-05-02,Gideon Winterbourne,service,38.00\nR-2343,2026-05-02,June Okafor,service,115.00\nR-2345,2026-05-05,Pia Iverson,service,210.00\nR-2344,2026-05-06,Greta Pemberton,service,28.00\nR-2346,2026-05-07,Caleb Mott,service,210.00\nR-3002,2026-05-07,Celeste Finch,service,45.00\nR-2348,2026-05-08,Stu Whitlock,service,72.00\nR-2351,2026-05-09,Mabel Huang,service,28.00\nR-2352,2026-05-09,Bree Finch,service,55.00\nR-2353,2026-05-09,Sofia Delacroix,service,85.00\nR-2959,2026-05-11,Noel Winterbourne,service,123.00\nR-2357,2026-05-12,Walt Quist,service,195.00\nR-2921,2026-05-12,Celeste Marsh,service,20.00\nR-2361,2026-05-13,Val Vega,service,35.00\nR-3196,2026-05-14,Lena Oyelaran,retail,24.00\nR-3165,2026-05-15,Desmond Huang,retail,29.75\nR-2369,2026-05-16,Omar Okafor,service,85.00\nR-2373,2026-05-16,Pia Reyes,service,45.00\nR-2374,2026-05-16,Sofia Whitlock,service,85.00\nR-2365,2026-05-17,Kofi Haas,service,18.00\nR-2378,2026-05-19,Anya Quist,service,260.00\nR-2381,2026-05-19,Nadia Marsh,service,140.00\nR-2385,2026-05-20,Ruth Barlow,service,100.00\nR-3006,2026-05-22,Noel Iverson,service,68.00\nR-2389,2026-05-23,Ruth Oyelaran,service,18.00\nR-2391,2026-05-23,Mabel Pemberton,service,210.00\nR-3183,2026-05-23,Marisol Quist,retail,32.00\nR-2397,2026-05-25,Desmond Huang,service,195.00\nR-2394,2026-05-26,June Pemberton,service,195.00\nR-2398,2026-05-26,Nadia Soto,service,18.00\nR-2401,2026-05-26,Harriet Haas,service,150.00\nR-2922,2026-05-26,Marisol Reyes,service,142.00\nR-2403,2026-05-27,Anya Oyelaran,service,38.00\nR-2406,2026-05-30,Sofia Iverson,service,68.00\nR-2410,2026-05-31,Roscoe Dunmore,service,115.00\nR-2413,2026-06-01,Hank Winterbourne,service,45.00\nR-2414,2026-06-02,Imani Pemberton,service,150.00\nR-2416,2026-06-02,Anya Oyelaran,service,85.00\nR-2419,2026-06-03,Sofia Whitlock,service,35.00\nR-2421,2026-06-03,Nadia Delacroix,service,72.00\nR-2966,2026-06-03,Caleb Marsh,service,245.00\nR-2422,2026-06-05,Roscoe Haas,service,140.00\nR-2423,2026-06-05,Marisol Iverson,service,100.00\nR-3128,2026-06-05,Desmond Whitlock,retail,18.50\nR-2425,2026-06-06,Ruth Soto,service,35.00\nR-3009,2026-06-06,Val Vega,service,68.00\nR-2429,2026-06-07,Roscoe Barlow,service,195.00\nR-2432,2026-06-08,Walt Oyelaran,service,38.00\nR-3180,2026-06-08,Kofi Vega,retail,41.00\nR-2433,2026-06-09,Sofia Whitlock,service,115.00\nR-2925,2026-06-09,Yara Oyelaran,service,60.00\nR-2436,2026-06-10,Ezra Huang,service,55.00\nR-2439,2026-06-10,Yara Ash,service,28.00\nR-3187,2026-06-12,Anya Reyes,retail,29.75\nR-3197,2026-06-12,Caleb Marsh,retail,41.00\nR-2443,2026-06-13,Priya Marsh,service,72.00\nR-2447,2026-06-13,Ruth Lindqvist,service,85.00\nR-2451,2026-06-16,Caleb Haas,service,35.00\nR-2452,2026-06-17,Stu Vega,service,72.00\nR-2455,2026-06-18,Dot Dunmore,service,140.00\nR-2457,2026-06-18,Mabel Huang,service,35.00\nR-2461,2026-06-19,Ivo Ash,service,45.00\nR-3123,2026-06-19,Kofi Vega,retail,41.00\nR-2462,2026-06-20,Marisol Grover,service,38.00\nR-2464,2026-06-20,Anya Dunmore,service,28.00\nR-2979,2026-06-21,Val Bright,fee,37.50\nR-3011,2026-06-22,Nadia Iverson,service,55.00\nR-2467,2026-06-23,Desmond Whitlock,service,245.00\nR-2471,2026-06-23,Caleb Marsh,service,85.00\nR-2926,2026-06-23,Nadia Bright,service,30.00\nR-2474,2026-06-24,Omar Quist,service,35.00\nR-2478,2026-06-24,Celeste Quist,service,72.00\nR-2481,2026-06-26,Stu Mott,service,18.00\nR-2485,2026-06-26,Caleb Lindqvist,service,68.00\nR-2961,2026-06-26,Nadia Bright,service,123.00\nR-2488,2026-06-27,Imani Pemberton,service,140.00\nR-2492,2026-06-27,Nadia Soto,service,55.00\nR-3142,2026-06-29,Roscoe Dunmore,retail,41.00\nR-2496,2026-06-30,Roscoe Dunmore,service,100.00\nR-2497,2026-06-30,Desmond Huang,service,45.00\nR-2501,2026-07-02,Desmond Whitlock,service,68.00\nR-2504,2026-07-02,Hank Finch,service,18.00\nR-2506,2026-07-04,Sofia Finch,service,38.00\nR-2508,2026-07-04,Val Finch,service,72.00\nR-2511,2026-07-04,Gideon Winterbourne,service,140.00\nR-2512,2026-07-06,Yara Haas,service,18.00\nR-3092,2026-07-06,Nadia Iverson,retail,41.00\nR-2513,2026-07-07,Ruth Lindqvist,service,55.00\nR-2515,2026-07-07,Val Castellano,service,28.00\nR-9003,2026-09-03,Fern Addle,service\nR-2930,2026-07-07,Celeste Finch,service,107.00\nR-3013,2026-07-07,Walt Quist,service,28.00\nR-2516,2026-07-09,Tessa Marsh,service,18.00\nR-2517,2026-07-09,Sofia Whitlock,service,55.00\nR-2521,2026-07-11,Val Grover,service,38.00\nR-2528,2026-07-11,Nadia Nakamura,service,68.00\nR-3113,2026-07-11,Val Bright,retail,29.75\nR-2525,2026-07-12,Lena Nakamura,service,72.00\nR-2530,2026-07-13,Val Haas,service,85.00\nR-2533,2026-07-14,Dot Soto,service,150.00\nR-2537,2026-07-17,Sofia Barlow,service,195.00\nR-2541,2026-07-17,Harriet Haas,service,28.00\nR-3088,2026-07-17,Anya Oyelaran,retail,24.00\nR-2544,2026-07-18,Nadia Nakamura,service,38.00\nR-2547,2026-07-18,Kofi Castellano,service,72.00\nR-2548,2026-07-18,Marcus Nakamura,service,28.00\nR-2552,2026-07-20,Kofi Oyelaran,service,35.00\nR-3201,2026-07-20,Hank Haas,fee,17.00\nR-2553,2026-07-21,June Castellano,service,260.00\nR-2554,2026-07-21,Sofia Delacroix,service,210.00\nR-2933,2026-07-21,Ruth Lindqvist,service,234.00\nR-3016,2026-07-22,Sofia Nakamura,service,55.00\nR-2556,2026-07-23,Noel Barlow,service,55.00\nR-2559,2026-07-23,Pia Mott,service,35.00\nR-2555,2026-07-24,Hank Winterbourne,service,45.00\nR-2561,2026-07-25,Caleb Haas,service,35.00\nR-2563,2026-07-25,Roscoe Haas,service,38.00\nR-3101,2026-07-25,Imani Pemberton,retail,24.00\nR-2567,2026-07-29,Theo Okafor,service,55.00\nR-3104,2026-07-29,Celeste Marsh,retail,24.00\nR-2571,2026-07-30,Sofia Barlow,service,38.00\nR-2575,2026-07-30,Sofia Okafor,service,68.00\nR-2576,2026-08-01,June Okafor,service,115.00\nR-2577,2026-08-01,Roscoe Haas,service,18.00\nR-2580,2026-08-01,Nadia Iverson,service,140.00\nR-2584,2026-08-03,Tessa Reyes,service,18.00\nR-2586,2026-08-04,Caleb Lindqvist,service,115.00\nR-2936,2026-08-04,Roscoe Barlow,service,34.00\nR-3127,2026-08-04,Bree Soto,retail,18.50\nR-2588,2026-08-05,Theo Bright,service,115.00\nR-2592,2026-08-05,Nadia Marsh,service,72.00\nR-2595,2026-08-06,Bree Barlow,service,195.00\nR-2599,2026-08-06,Lena Haas,service,72.00\nR-3020,2026-08-06,Walt Lindqvist,service,45.00\nR-2602,2026-08-08,Anya Quist,service,18.00\nR-2606,2026-08-11,Lena Vega,service,45.00\nR-2607,2026-08-12,Omar Quist,service,68.00\nR-2962,2026-08-12,Roscoe Dunmore,service,123.00\nR-2611,2026-08-14,Noel Iverson,service,38.00\nR-2612,2026-08-15,Ivo Iverson,service,260.00\nR-2614,2026-08-15,Dot Soto,service,190.00\nR-2615,2026-08-16,Stu Reyes,service,55.00\nR-2616,2026-08-18,Marisol Reyes,service,55.00\nR-2620,2026-08-18,Noel Winterbourne,service,68.00\nR-2940,2026-08-18,Ivo Iverson,service,24.00\nR-2622,2026-08-19,Val Finch,service,35.00\nR-2625,2026-08-19,Yara Oyelaran,service,18.00\nR-3189,2026-08-19,Greta Quist,retail,24.00\nR-3163,2026-08-20,Ivo Iverson,retail,32.00\nR-3023,2026-08-21,Hank Winterbourne,service,45.00\nR-2627,2026-08-22,Val Vega,service,115.00\nR-2630,2026-08-22,Walt Quist,service,35.00\nR-2634,2026-08-22,Sofia Barlow,service,100.00\nR-2640,2026-08-24,Anya Mott,service,18.00\nR-2968,2026-08-24,Nadia Nakamura,service,190.00\nR-3073,2026-08-24,Sofia Nakamura,retail,32.00\nR-3209,2026-08-25,Lena Oyelaran,service,115.00\nR-3210,2026-08-25,Greta Pemberton,service,68.00\nR-2636,2026-08-26,Desmond Whitlock,service,195.00\nR-2643,2026-08-26,June Pemberton,service,18.00\nR-2646,2026-08-27,Roscoe Haas,service,195.00\nR-2649,2026-08-27,Stu Vega,service,85.00\nR-2653,2026-08-28,Gideon Mott,service,28.00\nR-2654,2026-08-28,Omar Quist,service,140.00\nR-2658,2026-08-29,Sofia Okafor,service,45.00\nR-2661,2026-08-29,Omar Vega,service,115.00\nR-2665,2026-08-31,Desmond Huang,service,38.00\nR-2666,2026-08-31,Imani Castellano,service,100.00\nR-2943,2026-09-01,Roscoe Lindqvist,service,74.00\nR-2669,2026-09-02,Anya Oyelaran,service,85.00\nR-2671,2026-09-02,Roscoe Okafor,service,28.00\nR-3057,2026-09-02,Kofi Castellano,retail,41.00\nR-2982,2026-09-03,Celeste Finch,fee,11.25\nR-2674,2026-09-05,Pia Haas,service,115.00\nR-2677,2026-09-05,Sofia Barlow,service,45.00\nR-2680,2026-09-05,Nadia Marsh,service,28.00\nR-3026,2026-09-05,Anya Dunmore,service,68.00\nR-2678,2026-09-07,Harriet Haas,service,18.00\nR-2681,2026-09-07,Marisol Oyelaran,service,45.00\nR-2682,2026-09-09,Yara Haas,service,85.00\nR-2686,2026-09-09,Anya Quist,service,38.00\nR-2689,2026-09-10,Imani Finch,service,28.00\nR-3134,2026-09-11,Stu Delacroix,retail,24.00\nR-2691,2026-09-12,Theo Okafor,service,115.00\nR-2692,2026-09-12,Anya Dunmore,service,72.00\nR-2694,2026-09-12,Dot Dunmore,service,28.00\nR-3131,2026-09-14,Priya Marsh,retail,32.00\nR-2945,2026-09-15,Roscoe Haas,service,35.00\nR-2695,2026-09-16,Marisol Iverson,service,68.00\nR-2696,2026-09-16,Sofia Whitlock,service,45.00\nR-2699,2026-09-17,Ivo Ash,service,68.00\nR-3085,2026-09-17,Noel Iverson,retail,32.00\nR-2702,2026-09-18,June Okafor,service,55.00\nR-2703,2026-09-18,Kofi Castellano,service,35.00\nR-2705,2026-09-19,Ivo Bright,service,35.00\nR-2707,2026-09-19,Bree Ash,service,72.00\nR-3107,2026-09-19,Omar Huang,retail,29.75\nR-3146,2026-09-19,Celeste Marsh,retail,41.00\nR-2710,2026-09-21,Noel Grover,service,260.00\nR-3028,2026-09-21,Caleb Marsh,service,68.00\nR-2715,2026-09-22,Nadia Nakamura,service,45.00\nR-2711,2026-09-23,Kofi Haas,service,45.00\nR-2718,2026-09-25,Stu Reyes,service,260.00\nR-2720,2026-09-25,Pia Iverson,service,28.00\nR-2721,2026-09-26,Jun Quist,service,210.00\nR-2724,2026-09-26,Pia Mott,service,55.00\nR-2725,2026-09-26,Noel Barlow,service,18.00\nR-2728,2026-09-28,Ivo Bright,service,72.00\nR-2964,2026-09-28,Pia Mott,service,123.00\nR-3168,2026-09-28,Ezra Soto,retail,29.75\nR-2727,2026-09-29,Theo Haas,service,45.00\nR-2729,2026-09-29,Pia Iverson,service,55.00\nR-2733,2026-09-29,June Winterbourne,service,45.00\nR-2947,2026-09-29,Caleb Haas,service,8.00\nR-2735,2026-10-02,Bree Ash,service,100.00\nR-2736,2026-10-03,Lena Vega,service,45.00\nR-2737,2026-10-03,Nadia Marsh,service,35.00\nR-2738,2026-10-03,Marisol Soto,service,45.00\nR-3137,2026-10-03,Kofi Oyelaran,retail,24.00\nR-2739,2026-10-05,Priya Marsh,service,55.00\nR-2741,2026-10-05,Bree Ash,service,35.00\nR-2744,2026-10-06,Gideon Haas,service,115.00\nR-3031,2026-10-06,Pia Reyes,service,45.00\nR-2742,2026-10-07,Stu Vega,service,55.00\nR-2748,2026-10-09,Roscoe Dunmore,service,55.00\nR-2750,2026-10-09,Nadia Iverson,service,45.00\nR-2753,2026-10-10,Yara Haas,service,68.00\nR-2760,2026-10-10,Ruth Oyelaran,service,35.00\nR-3141,2026-10-10,Felix Barlow,retail,18.50\nR-2757,2026-10-11,Omar Huang,service,55.00\nR-2764,2026-10-12,Paloma Dunmore,service,210.00\nR-2768,2026-10-12,Kofi Vega,service,115.00\nR-2771,2026-10-13,June Vega,service,68.00\nR-2950,2026-10-13,Ruth Soto,service,130.00\nR-2775,2026-10-14,Harriet Haas,service,45.00\nR-3075,2026-10-14,Nadia Nakamura,retail,32.00\nR-2776,2026-10-15,Ruth Soto,service,28.00\nR-2779,2026-10-17,Ezra Huang,service,45.00\nR-2782,2026-10-17,Roscoe Lindqvist,service,38.00\nR-2786,2026-10-17,Val Castellano,service,72.00\nR-2790,2026-10-17,Caleb Marsh,service,38.00\nR-3097,2026-10-17,Imani Finch,retail,18.50\nR-2794,2026-10-19,Marisol Whitlock,service,150.00\nR-2796,2026-10-19,Harriet Bright,service,140.00\nR-2797,2026-10-20,Anya Oyelaran,service,38.00\nR-3035,2026-10-21,Lena Iverson,service,28.00\nR-2800,2026-10-22,Nadia Marsh,service,45.00\nR-2801,2026-10-22,Ruth Soto,service,210.00\nR-2802,2026-10-23,Marcus Nakamura,service,55.00\nR-2803,2026-10-24,Sofia Okafor,service,38.00\nR-2806,2026-10-24,June Winterbourne,service,140.00\nR-2808,2026-10-26,Greta Pemberton,service,210.00\nR-2812,2026-10-27,Tessa Reyes,service,115.00\nR-2952,2026-10-27,Theo Haas,service,48.00\nR-2814,2026-10-28,Roscoe Barlow,service,68.00\nR-2818,2026-10-28,Val Grover,service,28.00\nR-2821,2026-10-29,Marisol Whitlock,service,85.00\nR-2824,2026-10-30,Gideon Winterbourne,service,100.00\nR-2826,2026-10-30,Roscoe Okafor,service,45.00\nR-2827,2026-10-31,Priya Marsh,service,68.00\nR-2828,2026-10-31,Omar Huang,service,190.00\nR-2832,2026-10-31,Nadia Bright,service,68.00\nR-2834,2026-11-02,June Ash,service,38.00\nR-2835,2026-11-02,June Okafor,service,38.00\nR-2838,2026-11-03,Ruth Soto,service,210.00\nR-2841,2026-11-04,Paloma Lindqvist,service,72.00\nR-2844,2026-11-04,Hank Haas,service,115.00\nR-3039,2026-11-05,Ivo Ash,service,45.00\nR-2846,2026-11-06,Hank Finch,service,210.00\nR-2847,2026-11-06,Walt Quist,service,85.00\nR-3078,2026-11-06,Priya Lindqvist,retail,32.00\nR-2851,2026-11-07,Gideon Mott,service,68.00\nR-2852,2026-11-07,Ivo Ash,service,38.00\nR-3084,2026-11-07,Dot Soto,retail,18.50\nR-3152,2026-11-07,Ivo Ash,retail,18.50\nR-2854,2026-11-09,Anya Quist,service,72.00\nR-2857,2026-11-10,Anya Reyes,service,38.00\nR-2860,2026-11-10,Sofia Whitlock,service,72.00\nR-2861,2026-11-11,Walt Lindqvist,service,195.00\nR-2864,2026-11-12,Bree Soto,service,85.00\nR-3045,2026-11-12,June Winterbourne,retail,24.00\nR-3050,2026-11-13,Ivo Bright,retail,18.50\nR-2868,2026-11-14,Roscoe Dunmore,service,45.00\nR-2872,2026-11-14,Desmond Huang,service,45.00\nR-2876,2026-11-14,Val Castellano,service,72.00\nR-2878,2026-11-18,Sofia Barlow,service,195.00\nR-2882,2026-11-18,Val Grover,service,55.00\nR-2886,2026-11-18,Lena Iverson,service,28.00\nR-2890,2026-11-19,Ivo Ash,service,260.00\nR-2891,2026-11-19,Ezra Soto,service,45.00\nR-2894,2026-11-20,Sofia Finch,service,45.00\nR-3040,2026-11-20,Marcus Nakamura,service,55.00\nR-2895,2026-11-21,Bree Barlow,service,195.00\nR-2898,2026-11-21,Greta Reyes,service,68.00\nR-3082,2026-11-21,Paloma Lindqvist,retail,24.00\n";
+(function(){
+"use strict";
+var $ = function(s){ return document.querySelector(s); };
+var apptText = null, salesText = null, lastOut = null;
+
+// bulbs around the mirror arch
+(function(){
+  var holder = $("#bulbs"), N = 9;
+  for (var i = 0; i < N; i++) {
+    var t = i / (N - 1), b = document.createElement("div");
+    b.className = "bulb";
+    var x = 6 + t * 88;
+    var y = 30 - Math.sin(t * Math.PI) * 27;
+    b.style.left = "calc(" + x + "% - 8px)"; b.style.top = y + "%";
+    holder.appendChild(b);
+  }
+  var sides = [[2,55],[2,75],[2,92],[98,55],[98,75],[98,92]];
+  sides.forEach(function(p){
+    var b = document.createElement("div"); b.className = "bulb";
+    b.style.left = "calc(" + p[0] + "% - 8px)"; b.style.top = p[1] + "%";
+    holder.appendChild(b);
+  });
+})();
+
+function money(c){
+  var neg = c < 0; c = Math.abs(c);
+  var s = "$" + Math.floor(c/100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + String(c%100).padStart(2,"0");
+  return neg ? "−" + s : s;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]; }); }
+
+function wire(dropId, inputId, gotId, assign){
+  var drop = $(dropId), input = $(inputId);
+  drop.addEventListener("click", function(){ input.click(); });
+  input.addEventListener("change", function(){ if (input.files[0]) read(input.files[0]); });
+  ["dragover","dragleave","drop"].forEach(function(ev){
+    drop.addEventListener(ev, function(e){
+      e.preventDefault();
+      drop.classList.toggle("on", ev === "dragover");
+      if (ev === "drop" && e.dataTransfer.files[0]) read(e.dataTransfer.files[0]);
+    });
+  });
+  function read(f){
+    var r = new FileReader();
+    r.onload = function(){ assign(r.result); $(gotId).textContent = "✓ " + f.name + " · " + (r.result.split("\n").length - 1) + " lines"; };
+    r.readAsText(f);
+  }
+}
+wire("#dropA", "#fileAppts", "#gotA", function(t){ apptText = t; });
+wire("#dropS", "#fileSales", "#gotS", function(t){ salesText = t; });
+
+$("#btnSample").addEventListener("click", function(){
+  apptText = SAMPLE_A; salesText = SAMPLE_S;
+  $("#gotA").textContent = "✓ Briarbell Salon — sample book";
+  $("#gotS").textContent = "✓ Briarbell Salon — sample register";
+  run();
+});
+$("#btnRun").addEventListener("click", function(){
+  if (!apptText || !salesText) { alert("Load both files first — the book and the register."); return; }
+  run();
+});
+["#dialForgive","#dialFee","#dialWindow"].forEach(function(s){
+  $(s).addEventListener("change", function(){ if (apptText && salesText && lastOut) run(); });
+});
+$("#toggleTheme").addEventListener("click", function(){
+  var r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+});
+$("#btnPrint").addEventListener("click", function(){ window.print(); });
+$("#btnCsv").addEventListener("click", function(){
+  if (!lastOut || !lastOut.trusted) return;
+  var rows = [["Appt","Date","Kind","Client","Service","Staff","Booked","Rung","Gap"]];
+  lastOut.findings.forEach(function(f){
+    if (f.kind === "double-booked") rows.push([f.a + "+" + f.b, f.date, f.kind, "", "", f.staff, "", "", ""]);
+    else rows.push([f.appt, f.date, f.kind, f.client, f.service, f.staff || "",
+      (f.price/100).toFixed(2), f.amount != null ? (f.amount/100).toFixed(2) : "",
+      ((f.leak != null ? f.leak : f.gap != null ? f.gap : f.deposit)/100).toFixed(2)]);
+  });
+  var csv = rows.map(function(r){ return r.map(function(v){ return /[",\n]/.test(v) ? '"' + String(v).replace(/"/g,'""') + '"' : v; }).join(","); }).join("\n");
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = "appointment-audit-findings.csv"; a.click();
+});
+
+var KINDCHIP = { "never-rung": ["never","NEVER RUNG"], "short-rung": ["short","SHORT-RUNG"],
+  "uncollected-fee": ["fee","FEE UNCOLLECTED"], "deposit-not-applied": ["dep","DEPOSIT UNAPPLIED"],
+  "double-booked": ["dbl","DOUBLE-BOOKED"] };
+
+function run(){
+  var dials = { forgive: +$("#dialForgive").value, feePct: +$("#dialFee").value, window: +$("#dialWindow").value };
+  var out = ENGINE.audit(apptText, salesText, dials);
+  lastOut = out;
+  $("#results").hidden = false; $("#emptyState").hidden = true;
+  $("#btnCsv").disabled = !out.trusted; $("#btnPrint").disabled = false;
+
+  var banner = $("#banner"), mirror = $("#mirror");
+  banner.className = out.banner.level; banner.textContent = out.banner.text;
+  mirror.classList.add("lit");
+  mirror.classList.toggle("redlit", out.banner.level === "red" || out.banner.level === "withheld");
+
+  if (!out.trusted) {
+    $("#mirrorBook").textContent = "—"; $("#mirrorDrawer").textContent = "—";
+    $("#bannerSub").textContent = "A self-audit check failed. Findings are withheld; the refusal list below says why.";
+    $("#kpis").innerHTML = "";
+    $("#findingsSub").textContent = "Withheld.";
+    $("#findingsTable tbody").innerHTML = ""; $("#staffTable tbody").innerHTML = "";
+    $("#walkinsTable tbody").innerHTML = ""; $("#walkinsSub").textContent = "Withheld.";
+    $("#parkedTable tbody").innerHTML = ""; $("#parkedSub").textContent = "Withheld.";
+    renderRefusals(out); renderSelfAudit(out);
+    return;
+  }
+  var t = out.totals, b = out.buckets;
+  $("#mirrorBook").textContent = money(t.booked);
+  $("#mirrorDrawer").textContent = money(t.banked);
+  $("#bannerSub").textContent = "Leak " + money(t.leak) + " · " + t.leakPct.toFixed(1) + "% of the booked value · " +
+    t.completedCount + " completed visits, " + t.matchedCount + " matched";
+
+  $("#kpis").innerHTML =
+    kpi("Walked out unpaid", money(b.neverRung), t.neverRungCount + " finished visits never rung", true) +
+    kpi("Rung light", money(b.shortRung), t.shortCount + " short rings flagged · " + t.forgivenCount + " forgiven under the dial", b.shortRung > 0) +
+    kpi("Fees your policy owed you", money(b.uncollectedFees), t.uncollectedCount + " of " + t.missedCount + " missed visits uncollected", b.uncollectedFees > 0) +
+    kpi("Deposits never applied", money(b.depositsNotApplied), b.depositsNotAppliedCount + " clients paid in full anyway — their money, not yours", false);
+
+  var fb = $("#findingsTable tbody"); fb.innerHTML = "";
+  out.findings.forEach(function(f){
+    var tr = document.createElement("tr"), chip = KINDCHIP[f.kind];
+    if (f.kind === "double-booked") {
+      tr.innerHTML = '<td class="id">' + esc(f.a) + " + " + esc(f.b) + '</td><td class="id">' + f.date +
+        '</td><td><span class="chip ' + chip[0] + '">' + chip[1] + '</span></td>' +
+        '<td>two clients, one chair<span class="why">same stylist, overlapping times</span></td>' +
+        "<td>" + esc(f.staff) + '</td><td class="money"></td><td class="money"></td><td class="money"></td>';
+    } else {
+      var why = { "never-rung": "completed in the book — no matching ring in the drawer",
+        "short-rung": "rung below the booked price past the forgiveness dial",
+        "uncollected-fee": (f.status === "no-show" ? "no-show" : "late cancel") + " · policy fee " + money(f.policyFee) + ", credited " + money(f.credited),
+        "deposit-not-applied": "deposit taken, full price rung anyway" }[f.kind];
+      var gap = f.leak != null ? f.leak : f.gap != null ? f.gap : f.deposit;
+      tr.innerHTML = '<td class="id">' + esc(f.appt) + '</td><td class="id">' + f.date +
+        '</td><td><span class="chip ' + chip[0] + '">' + chip[1] + '</span></td>' +
+        "<td>" + esc(f.client) + '<span class="why">' + esc(f.service) + " · " + why + '</span></td>' +
+        "<td>" + esc(f.staff || "") + '</td><td class="money">' + money(f.price) + '</td><td class="money">' +
+        (f.amount != null ? money(f.amount) : "—") + '</td><td class="money"><b>' + money(gap) + "</b></td>";
+    }
+    fb.appendChild(tr);
+  });
+  $("#findingsSub").textContent = out.findings.length + " findings · sorted by money, biggest first";
+
+  var sb = $("#staffTable tbody"); sb.innerHTML = "";
+  out.perStaff.forEach(function(s){
+    var tr = document.createElement("tr");
+    tr.innerHTML = "<td>" + esc(s.staff) + '</td><td class="money">' + money(s.booked) + '</td><td class="money"><b>' + money(s.leak) + "</b></td>";
+    sb.appendChild(tr);
+  });
+
+  var wb = $("#walkinsTable tbody"); wb.innerHTML = "";
+  out.walkins.forEach(function(w){
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td class="id">' + esc(w.receipt) + '</td><td class="id">' + w.date + "</td><td>" + esc(w.client) +
+      '</td><td class="money">' + money(w.amount) + "</td>";
+    wb.appendChild(tr);
+  });
+  $("#walkinsSub").textContent = t.walkinCount + " service sales with no booking behind them · " + money(t.walkinCents) +
+    " — walk-ins are fine; look for retail miscoded as service";
+
+  var pb = $("#parkedTable tbody"); pb.innerHTML = "";
+  out.parked.forEach(function(p){
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td class="id">' + esc(p.kind === "orphan-fee" ? p.receipt : p.appt) + '</td><td class="id">' + p.date + "</td><td>" +
+      (p.kind === "orphan-fee" ? "fee charged with no missed appointment" : "deposit held on a cancellation — refund it or credit it") +
+      "</td><td>" + esc(p.client) + '</td><td class="money">' + money(p.amount) + "</td>";
+    pb.appendChild(tr);
+  });
+  $("#parkedSub").textContent = out.parked.length ? "Money the math can’t settle — " + out.parked.length + " item" + (out.parked.length > 1 ? "s" : "") + "." : "Nothing parked.";
+
+  renderRefusals(out); renderSelfAudit(out);
+}
+function kpi(t, n, s, hot){
+  return '<div class="kpi"><div class="t">' + t + '</div><div class="n' + (hot ? " hot" : "") + '">' + n + '</div><div class="s">' + s + "</div></div>";
+}
+function renderRefusals(out){
+  var ul = $("#refusals"); ul.innerHTML = "";
+  out.refusals.forEach(function(r){
+    var li = document.createElement("li");
+    li.textContent = r.file + " line " + r.line + " — " + r.reason; ul.appendChild(li);
+  });
+  out.held.forEach(function(h){
+    var li = document.createElement("li");
+    li.textContent = h.file + " line " + h.line + " — duplicate " + h.id + ", held (counted once)"; ul.appendChild(li);
+  });
+  $("#refusalsSub").textContent = out.refusals.length + " refused by name · " + out.held.length + " duplicates held";
+}
+function renderSelfAudit(out){
+  var el = $("#selfAudit"); el.innerHTML = "";
+  out.selfAudit.checks.forEach(function(c){
+    var d = document.createElement("span");
+    d.className = "sa " + (c.pass ? "ok" : "bad");
+    d.textContent = (c.pass ? "✓ " : "✗ ") + c.name;
+    el.appendChild(d);
+  });
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Appointment Auditor — free tool kit (Build It With AI, Episode 46)</title>
+<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="%23171114"/><rect x="14" y="10" width="36" height="44" rx="16" fill="%23f6edf0" stroke="%238c2f52" stroke-width="3"/><circle cx="14" cy="18" r="3.4" fill="%23ffb84d"/><circle cx="14" cy="32" r="3.4" fill="%23ffb84d"/><circle cx="14" cy="46" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="18" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="32" r="3.4" fill="%23ffb84d"/><circle cx="50" cy="46" r="3.4" fill="%23ffb84d"/><path d="M24 38q8-10 16-14" stroke="%232f6d6a" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'>
+<style>
+:root{--paper:#f6edf0;--card:#fffdfe;--ink:#2a1e24;--muted:#7c6a72;--line:#e6d5dc;--accent:#8c2f52;--accent2:#2f6d6a;--surround:#221820;--mirror:#fbf7f8;--edge:#caa96a;--bulb:#f0b145;
+--sans:ui-rounded,"SF Pro Rounded",Quicksand,"Segoe UI",system-ui,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--paper:#171114;--card:#211922;--ink:#f2e7ec;--muted:#b39aa6;--line:#3a2b33;--accent:#e58bb0;--accent2:#6cc3bb;--surround:#0e0a0d;--mirror:#2a2029;--edge:#8a6c3a}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+header{background:var(--surround);padding:44px 0 36px;color:#f2e7ec}
+.eyebrow{font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--bulb);font-weight:800}
+h1{font-size:clamp(30px,5vw,44px);margin:10px 0 10px;line-height:1.08}
+header p{color:#cbb6be;max-width:620px;font-size:16.5px;margin:0}
+.cta{display:inline-block;margin-top:20px;background:var(--accent);color:#fff;text-decoration:none;font-weight:800;border-radius:999px;padding:13px 30px;font-size:16px}
+main{padding:30px 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.card h2{margin:0 0 6px;font-size:16.5px}
+.card p{margin:0 0 8px;color:var(--muted);font-size:14px}
+.card a{color:var(--accent2);font-weight:700;text-decoration:none}
+.files{font-family:var(--mono);font-size:12.5px;color:var(--muted);line-height:1.8}
+.files a{color:var(--accent2);text-decoration:none}
+footer{border-top:1px solid var(--line);margin-top:28px;padding:18px 0 30px;color:var(--muted);font-size:13px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Build It With AI · Episode 46 · free tool kit</div>
+  <h1>The Appointment Auditor</h1>
+  <p>Your booking app and your register don't talk. This kit reads both exports and counts
+  what the book promised against what the drawer banked — the finished visits that walked out
+  unpaid, the rings that came in light, the no-show fees your own policy says you were owed.
+  Offline, free, yours.</p>
+  <a class="cta" href="Appointment_Auditor.html">Open the Appointment Auditor →</a>
+</div></header>
+<main class="wrap">
+  <div class="grid">
+    <div class="card"><h2>The finished tool</h2>
+      <p>One HTML file. Drop in your appointments export and your register export, set your own
+      three dials, read the mirror. Zero network — your books never leave your browser.</p>
+      <a href="Appointment_Auditor.html">Appointment_Auditor.html</a></div>
+    <div class="card"><h2>The two wrong drafts, still runnable</h2>
+      <p>Version one shrugged ($300 "unaccounted"); version two accused 144 receipts of theft.
+      Both kept exactly as the AI returned them, their lies annotated in the source.</p>
+      <a href="v1.html">v1.html</a> · <a href="v2.html">v2.html</a></div>
+    <div class="card"><h2>The law and the proof</h2>
+      <p>The exact specification the final prompt pastes, and the independent Python rival that
+      re-audited every number behind the engine's back.</p>
+      <a href="SPEC.md">SPEC.md</a> · <a href="checker.py">checker.py</a></div>
+    <div class="card"><h2>The sample salon</h2>
+      <p>Briarbell Salon &amp; Spa — fictional, every row invented, including a wrecked copy the
+      tool refuses to trust. Use it to see every finding type fire.</p>
+      <a href="sample/appointments.csv">appointments.csv</a> · <a href="sample/sales.csv">sales.csv</a> · <a href="sample/wrecked_appointments.csv">wrecked</a></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h2>Everything in one zip</h2>
+    <p class="files">
+      <a href="appointment-auditor-kit.zip">appointment-auditor-kit.zip</a> — the tool · v1 · v2 ·
+      SPEC.md · PROMPTS.md (the three prompts word for word) · checker.py · engines · the sample salon · README
+    </p></div>
+</main>
+<footer><div class="wrap">Built on camera — <a href="https://www.youtube.com/@jonathangatz" style="color:var(--accent2)">Build It With AI</a>, Episode 46 ·
+reads your files and changes nothing · arithmetic, not accounting advice · <a href="https://jonathangeorgegatz.github.io/tools/" style="color:var(--accent2)">more free tools</a></div></footer>
+</body></html>
